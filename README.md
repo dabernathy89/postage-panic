@@ -2,7 +2,7 @@
 
 Open `dist/index.html` in a browser to play. All game assets and the word list are bundled. No build step or server is required.
 
-Type a word or just the letters you want to add at either end. The game includes adjacent board letters when it checks and scores a word. Use at least one board letter and one new letter from your bank. Each new word must be valid, including words formed perpendicular to the one you enter. Only new tiles consume bank letters and activate bonus squares.
+Type a word or just the letters you want to add at either end. The game includes adjacent board letters when it checks and scores a word. Use at least one new tile and connect to the board by reusing a letter or forming a crossing word. For example, placing SEND down with the S immediately before NOW forms SNOW across. Without bonuses, SEND scores 5 and SNOW scores 7. Every word you form must be valid. Only new tiles consume bank letters and activate bonus squares.
 
 | Control | Action |
 | --- | --- |

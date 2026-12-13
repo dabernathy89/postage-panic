@@ -189,10 +189,15 @@ const WordGame = (() => {
       if (!c || y < this.top || y > this.bottom || !this.lexicon.prefixes.has(word)) return 0;
       if (c.letter) return this.completion(x+dx, y+dy, dx, dy, word+c.letter, rack, true, added, steps+1);
       if (!connected) {
-        // A letter in this line must be reachable with the remaining bank.
+        // A remaining tile can reach an existing letter ahead or on either side.
         let reachable = false;
-        for (let i = 1; i <= rack.length; i++) {
-          if (this.at(x + i*dx, y + i*dy)?.letter) { reachable = true; break; }
+        for (let i = 0; i < rack.length; i++) {
+          const tx = x + i*dx, ty = y + i*dy;
+          if (this.at(tx+dx,ty+dy)?.letter ||
+              this.at(tx-dy,ty-dx)?.letter || this.at(tx+dy,ty+dx)?.letter) {
+            reachable = true;
+            break;
+          }
         }
         if (!reachable) return 0;
       }
@@ -201,7 +206,8 @@ const WordGame = (() => {
       for (const letter of new Set(rack)) {
         if (cross.value && !this.lexicon.words.has(cross.left + letter + cross.right)) continue;
         const rest = rack.replace(letter, "");
-        const found = this.completion(x+dx, y+dy, dx, dy, word+letter, rest, connected, true, steps+1);
+        const found = this.completion(x+dx, y+dy, dx, dy, word+letter, rest,
+          connected || cross.value > 0, true, steps+1);
         if (found) return found;
       }
       return 0;
@@ -255,14 +261,15 @@ const WordGame = (() => {
               tiles.push(c);
             }
             if (tiles.length !== word.length) continue;
-            if (exact && shared && added) {
+            const connected = shared > 0 || crosses.length > 0;
+            if (exact && connected && added) {
               const slot = {id:slotKey(x,y,down), tiles, down, added, shared, word, entry};
               slot.words = [{word, score:sum*multiplier, x:startX, y:startY, down}, ...crosses];
               slot.score = slot.words.reduce((total, item) => total + item.score, 0);
               candidates.push(slot);
             } else if (prefix) {
               partials.push([startX + dx*word.length, startY + dy*word.length,
-                dx, dy, word, remaining, !!shared, !!added]);
+                dx, dy, word, remaining, connected, !!added]);
             }
           }
         }

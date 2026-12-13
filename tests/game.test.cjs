@@ -15,14 +15,15 @@ function emptyBoard(words) {
   return game;
 }
 
-test("opening words have reachable, distinct slots with new and shared letters", () => {
+test("opening words have distinct slots with new tiles connected to the board", () => {
   const game = new Game(lexicon);
   for (const word of ["STAR","RATE","AT","DOG","CAT","CATS","EAT","ART","SAD","TEST"]) {
     const {slots,state} = game.find(word);
     assert.equal(state, "ready", word);
     assert.equal(new Set(slots.map(s => s.id)).size, slots.length);
     for (const slot of slots) {
-      assert.ok(slot.shared >= 1 && slot.added.length >= 1);
+      assert.ok(slot.added.length >= 1);
+      assert.ok(slot.shared > 0 || slot.words.length > 1);
       assert.ok(slot.word.includes(word));
       assert.equal(slot.added.length + slot.shared,slot.word.length);
       assert.equal(slot.tiles.length,slot.word.length);
@@ -33,6 +34,56 @@ test("opening words have reachable, distinct slots with new and shared letters",
   assert.ok(slots.some(s => s.down) && slots.some(s => !s.down));
   assert.equal(game.find("ZZZZ").state, "invalid");
   assert.equal(game.find("HELLO").state, "blocked");
+});
+
+test("SEND down can start on the S that extends NOW across to SNOW", () => {
+  const game = emptyBoard();
+  game.rack = [..."UYNSRDEE"];
+  [..."NOW"].forEach((letter,i) => game.at(6+i,4).letter = letter);
+  game.score = 336;
+  game.msUntilSpeedUp = 6500;
+  const single = game.find("S").slots.find(s => s.id === "5:4:0");
+  assert.equal(single.word,"SNOW");
+  assert.equal(single.score,7);
+  const slot = game.find("SEND").slots.find(s => s.id === "5:4:1");
+  assert.ok(slot);
+  assert.equal(slot.shared,0);
+  assert.equal(slot.added,"SEND");
+  assert.deepEqual(slot.words,[
+    {word:"SEND",score:5,x:5,y:4,down:true},
+    {word:"SNOW",score:7,x:5,y:4,down:false}
+  ]);
+  assert.equal(slot.score,12);
+  assert.ok(game.play(slot));
+  assert.equal(game.score,348);
+  assert.equal(game.rack.slice(0,4).join(""),"UYRE");
+  assert.equal(game.count,1);
+  assert.equal(game.msUntilSpeedUp,20000);
+  assert.equal(game.secondsPerRow(13),13);
+});
+
+test("a crossing can connect the last tile, but every crossing must be valid", () => {
+  const game = emptyBoard("SEND DOG");
+  game.rack = [..."SEND"];
+  game.at(4,5).letter = "O";
+  game.at(4,6).letter = "G";
+  assert.equal(game.find("SE").state,"prefix");
+  const slot = game.find("SEND").slots.find(s => s.id === "1:4:0");
+  assert.deepEqual(slot.words.map(w => w.word),["SEND","DOG"]);
+  assert.equal(slot.score,10);
+  game.at(3,3).letter = "X"; // XN would be an invalid second crossing.
+  assert.equal(game.find("SEND").slots.some(s => s.id === slot.id),false);
+  assert.equal(game.play(slot),false);
+  assert.equal(game.score,0);
+  assert.equal(game.rack.join(""),"SEND");
+});
+
+test("words built entirely from bank tiles still need a board connection", () => {
+  const game = emptyBoard("SEND");
+  game.rack = [..."SEND"];
+  assert.equal(game.find("SEND").state,"blocked");
+  game.at(5,5).letter = "H";
+  assert.equal(game.find("SEND").state,"blocked");
 });
 
 test("unfinished entries have no highlighted slots and cannot be placed", () => {
