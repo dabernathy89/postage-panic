@@ -416,7 +416,6 @@
     effect.style.top = (2.45 + (center.y+game.rowNumber+game.offset+.2)*95.1/WIDTH)+"cqw";
     void effect.offsetWidth;
     effect.classList.add("show");
-    if (stage.classList.contains("typing")) word.blur();
     drawRack();
     setWord("");
     for (const c of slot.tiles) cells.get(c).firstElementChild.classList.add("landed");
@@ -523,7 +522,7 @@
   $("#clear").onclick = () => setWord("");
   $("#dismiss").onclick = () => word.blur();
 
-  // Keep the keyboard open while choosing a placement or correcting input.
+  // Keep focus in the word field through edits, slot changes and placement.
   main.addEventListener("mousedown", event => {
     if (document.activeElement === word && event.target.closest(".touch-actions, #erase, #board, #rack, #place")) {
       event.preventDefault();

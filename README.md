@@ -16,7 +16,7 @@ Type a complete word, including at least one letter on the board and one new let
 
 A dashed preview marks a partial word. A solid outline marks a playable word. Tap a highlighted empty square to select its slot. The bank refills after each word. The shuffle button rearranges it. The pause menu lets you replace it, adjust scrolling speed, or start a new game.
 
-On a phone, tap the tiles to enter a word without opening the keyboard. Tap the word field to type. The board and controls adjust to fit above the keyboard. The keyboard button hides it. Rotating the device preserves your current word, selected slot and score.
+On a phone, tap the tiles to enter a word without opening the keyboard. Tap the word field to type. The board and controls adjust to fit above the keyboard. Enter and Place clear the field after a successful play and keep the keyboard open for the next word. Tap the keyboard button to hide it. Rotating the device preserves your current word, selected slot and score.
 
 ## Scoring and pace
 

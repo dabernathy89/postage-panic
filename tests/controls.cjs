@@ -114,6 +114,7 @@ async function run() {
     assert.deepEqual(await bounds(), []);
     await p.tap('#place');
     assert.equal(await p.textContent('#score'), String(+predicted));
+    assert.notEqual(await p.evaluate(() => document.activeElement.id), 'word');
     assert.equal(await p.getAttribute('#timer','data-phase'), 'full');
     await p.tap('#pause');
     assert.equal(await p.textContent('#pace'), '12.90 seconds per row');
@@ -145,11 +146,25 @@ async function run() {
     assert.equal(await word(), 'STAR');
     await p.tap('#word');
     await keyboard(430);
+    await p.evaluate(() => {
+      window.wordBlurs = 0;
+      document.querySelector('#word').addEventListener('blur', () => window.wordBlurs++);
+    });
     await p.keyboard.press('Enter');
     assert.equal(await word(), '');
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'word');
+    const firstScore = Number(await p.textContent('#score'));
+    await p.keyboard.type('dig');
+    assert.equal(await word(), 'DIG');
+    await p.tap('#place');
+    assert.ok(Number(await p.textContent('#score')) > firstScore);
+    assert.equal(await word(), '');
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'word');
+    assert.equal(await p.evaluate(() => window.wordBlurs), 0);
+    await p.tap('#dismiss');
     assert.notEqual(await p.evaluate(() => document.activeElement.id), 'word');
     await keyboard(0);
-    console.log('PASS simulated keyboard height changes, typing and tapping without losing focus, dismiss and Enter');
+    console.log('PASS consecutive Enter and Place submissions keep focus until keyboard dismissal');
     await p.setViewportSize({width:844, height:390});
     await p.tap('#word');
     for (const h of [274, 252, 200, 170, 155, 135]) {
