@@ -2,7 +2,7 @@
 
 Open `dist/index.html` in a browser to play. All game assets and the word list are bundled. No build step or server is required.
 
-Type a complete word, including at least one letter on the board and one new letter from your bank. For example, RATE has several placements on the initial board. Each new word must be valid, including words formed perpendicular to the one you enter. Only new tiles consume bank letters and activate bonus squares.
+Type a word or just the letters you want to add at either end. The game includes adjacent board letters when it checks and scores a word. Use at least one board letter and one new letter from your bank. Each new word must be valid, including words formed perpendicular to the one you enter. Only new tiles consume bank letters and activate bonus squares.
 
 | Control | Action |
 | --- | --- |
@@ -14,7 +14,7 @@ Type a complete word, including at least one letter on the board and one new let
 | Escape or Clear | Clear the entry |
 | Space | Pause or resume |
 
-A dashed preview marks a partial word. If the letters ahead complete a word, the preview includes those letters. For example, typing B in front of OWL shows “Type BOWL”. Enter BOWL to score all four letters using just the B from your bank. A solid outline marks a playable word. Tap a highlighted empty square to select its slot. The bank refills after each word. The shuffle button rearranges it. The pause menu lets you replace it, adjust scrolling speed, or start a new game.
+Every green outline marks a playable word. For example, enter B and select the slot before OWL to play BOWL. You score all four letters and spend just the B. You can also enter BOWL in full. Tap a highlighted empty square to select its slot. The bank refills after each word. The shuffle button rearranges it. The pause menu lets you replace it, adjust scrolling speed, or start a new game.
 
 On a phone, tap the tiles to enter a word without opening the keyboard. Tap the word field to type. The board and controls adjust to fit above the keyboard. Enter and Place clear the field after a successful play and keep the keyboard open for the next word. Tap the keyboard button to hide it. Rotating the device preserves your current word, selected slot and score.
 

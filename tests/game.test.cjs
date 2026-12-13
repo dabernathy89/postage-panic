@@ -23,7 +23,9 @@ test("opening words have reachable, distinct slots with new and shared letters",
     assert.equal(new Set(slots.map(s => s.id)).size, slots.length);
     for (const slot of slots) {
       assert.ok(slot.shared >= 1 && slot.added.length >= 1);
-      assert.equal(slot.added.length + slot.shared,word.length);
+      assert.ok(slot.word.includes(word));
+      assert.equal(slot.added.length + slot.shared,slot.word.length);
+      assert.equal(slot.tiles.length,slot.word.length);
       assert.ok(tileIndices(game.rack,slot.added));
     }
   }
@@ -33,14 +35,14 @@ test("opening words have reachable, distinct slots with new and shared letters",
   assert.equal(game.find("HELLO").state, "blocked");
 });
 
-test("only completable prefixes are highlighted and cannot be placed", () => {
+test("unfinished entries have no highlighted slots and cannot be placed", () => {
   const game = emptyBoard("STAR");
   game.at(4,4).letter = "A";
   game.rack = [..."STR"];
   for (const word of ["S","ST","STA"]) {
     const {state,slots} = game.find(word);
     assert.equal(state,"prefix");
-    assert.deepEqual(slots.map(s=>s.id).sort(),["2:4:0","4:2:1"]);
+    assert.deepEqual(slots,[]);
     assert.equal(game.play(slots[0]),false);
   }
   game.rack = [..."ST"];
@@ -48,20 +50,72 @@ test("only completable prefixes are highlighted and cannot be placed", () => {
   assert.equal(game.count,0);
 });
 
-test("B before OWL previews the full word, then BOWL scores nine and consumes only B", () => {
+test("B before OWL is immediately playable for nine and consumes only B", () => {
   const game = emptyBoard();
   game.rack = [..."OFZYBINT"];
   [..."OWL"].forEach((letter,i) => game.at(4+i,5).letter = letter);
-  const preview = game.find("B");
-  assert.equal(preview.state, "prefix");
-  const hint = preview.slots.find(s => s.id === "3:5:0");
-  assert.equal(hint.boardWord, "BOWL");
-  assert.equal(game.play(hint),false);
-  const slot = game.find("BOWL").slots.find(s => s.id === hint.id);
+  for (const entry of ["B","BO","BOW","BOWL"]) {
+    const result = game.find(entry);
+    assert.equal(result.state, "ready");
+    const slot = result.slots.find(s => s.id === "3:5:0");
+    assert.equal(slot.word, "BOWL");
+    assert.equal(slot.score, 9);
+    assert.equal(slot.tiles.length, 4);
+  }
+  const slot = game.find("B").slots.find(s => s.id === "3:5:0");
   assert.equal(slot.added, "B");
   assert.ok(game.play(slot));
   assert.equal(game.score,9);
+  assert.equal(game.msUntilSpeedUp, 20000);
+  assert.equal(game.lastPlay.word,"BOWL");
+  assert.equal(game.count,1);
   assert.equal(game.rack.slice(0,7).join(""),"OFZYINT");
+  assert.equal(game.play(slot),false);
+});
+
+test("the same entry can extend a word in either direction", () => {
+  const game = emptyBoard("SCAT CATS");
+  game.rack = ["S"];
+  [..."CAT"].forEach((letter,i) => game.at(5,2+i).letter = letter);
+  const placements = game.find("S").slots;
+  assert.deepEqual(placements.map(s => s.word).sort(),["CATS","SCAT"]);
+  const cats = placements.find(s => s.word === "CATS");
+  assert.equal(cats.down,true);
+  assert.ok(game.play(cats));
+  assert.equal(game.at(5,5).letter,"S");
+  assert.equal(game.score,6);
+});
+
+test("a tile between board letters that makes two words appears once and scores both", () => {
+  const game = emptyBoard("CAT BAT");
+  game.rack = ["A"];
+  game.at(4,5).letter="C";
+  game.at(6,5).letter="T";
+  game.at(5,4).letter="B";
+  game.at(5,6).letter="T";
+  game.at(5,5).bonus="2W";
+  const {slots} = game.find("A");
+  assert.equal(slots.length,1);
+  assert.deepEqual(slots[0].words.map(w=>w.word),["CAT","BAT"]);
+  assert.equal(slots[0].score,20);
+  assert.ok(game.play(slots[0]));
+  assert.equal(game.score,20);
+  assert.equal(game.count,1);
+});
+
+test("extensions cannot ignore an invalid crossing or a scrolling boundary", () => {
+  const game = emptyBoard("BOWL");
+  game.rack = ["B"];
+  [..."OWL"].forEach((letter,i) => game.at(5,7+i).letter = letter);
+  game.at(4,6).letter = "C";
+  assert.equal(game.find("B").slots.length,0);
+  game.at(4,6).letter = "";
+  const slot = game.find("B").slots[0];
+  assert.equal(slot.word,"BOWL");
+  game.scroll(.3);
+  assert.equal(game.find("B").slots.length,0);
+  assert.equal(game.play(slot),false);
+  assert.equal(game.score,0);
 });
 
 test("placements consume only new letters, refill the bank, and cannot be replayed", () => {

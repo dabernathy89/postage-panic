@@ -214,13 +214,8 @@
   function drawOutlines(slot, placed = false) {
     outlines.replaceChildren();
     outlines.className = placed ? "outlines placed" : "outlines";
-    const incomplete = !slot.words;
     const start = slot.tiles[0];
-    const length = slot.boardWord?.length ?? slot.tiles.length + Number(incomplete);
-    if (incomplete) {
-      const hint = game.at(start.x + (slot.down ? 0 : slot.tiles.length), start.y + (slot.down ? slot.tiles.length : 0));
-      cells.get(hint).classList.add("continuation");
-    }
+    const length = slot.tiles.length;
     function outline(x, y, down, size, type) {
       const line = document.createElement("div");
       line.className = type;
@@ -230,8 +225,8 @@
       line.style.height = 100 * (down ? size : 1) / game.rows.length + "%";
       outlines.append(line);
     }
-    outline(start.x, start.y, slot.down, length, incomplete ? "selection unfinished" : "selection");
-    if (slot.words?.length > 1) {
+    outline(start.x, start.y, slot.down, length, "selection");
+    if (slot.words.length > 1) {
       for (const cross of slot.words.slice(1)) {
         outline(cross.x, cross.y, cross.down, cross.word.length, "crossing");
       }
@@ -251,7 +246,6 @@
 
   function drawSlots() {
     clearOutlines();
-    track.querySelector(".continuation")?.classList.remove("continuation");
     for (const c of highlighted.keys()) {
       const el = cells.get(c);
       if (el) drawCell(c,el);
@@ -262,7 +256,6 @@
       if (highlightMs > 0) drawOutlines(game.lastPlay, true);
       return;
     }
-    const incomplete = result.state !== "ready";
     result.slots.forEach((slot,i) => {
       for (const c of slot.tiles) {
         if (!highlighted.has(c)) highlighted.set(c,[]);
@@ -274,9 +267,12 @@
       el.dataset.slot = "";
       const selected = hits.includes(index);
       if (c.letter) continue;
-      const letters = hits.map(i => word.value[result.slots[i].tiles.indexOf(c)]);
+      const letters = hits.map(i => {
+        const slot = result.slots[i];
+        return slot.word[slot.tiles.indexOf(c)];
+      });
       if (selected) {
-        el.append(tile(letters[hits.indexOf(index)], "preview" + (incomplete ? " unfinished" : "")));
+        el.append(tile(letters[hits.indexOf(index)], "preview"));
       } else {
         const ghost = document.createElement("span");
         const multiple = new Set(letters).size > 1;
@@ -299,9 +295,7 @@
   function updateEntry() {
     const {state,slots} = result;
     const ready = state === "ready";
-    const boardWord = active()?.boardWord;
-    const prefix = boardWord ? (boardWord.length <= 6 ? "Type " + boardWord : "Type full word") : "Partial word";
-    const text = {empty:"",invalid:"Not in list",blocked:"No slots",prefix};
+    const text = {empty:"",invalid:"Not in list",blocked:"No slots",prefix:"Partial word"};
     $("#status").textContent = ready ? "+"+active().score : text[state];
     $("#status").dataset.kind = state;
     cycle.hidden = !touchLayout.matches && slots.length <= 1;
@@ -317,7 +311,7 @@
       const {tiles,down} = active();
       $("#announce").textContent = "Slot "+(index+1)+" of "+slots.length+", "+(down ? "down" : "across")+
         ", row "+(tiles[0].y-game.top+1)+", column "+(tiles[0].x+1)+
-        (ready ? ". " + scoreDescription(active()) : "");
+        ". " + scoreDescription(active());
     }
     markRack();
     drawSlots();

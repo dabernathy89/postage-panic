@@ -165,12 +165,13 @@ const WordGame = (() => {
       if (before === this.rack.join("")) this.rack.push(this.rack.shift());
     }
 
-    // A new tile can form a second word at right angles to the main word.
-    cross(tile, dx, dy) {
+    // Read the uninterrupted board letters on both sides of a proposed run.
+    // A partially visible word cannot be clipped to make a different word.
+    neighbors(x, y, dx, dy, length = 1) {
       let left = "", right = "", value = 0;
       for (const sign of [-1, 1]) {
-        for (let d = 1; ; d++) {
-          const c = this.at(tile.x + d * dy * sign, tile.y + d * dx * sign);
+        for (let d = sign < 0 ? -1 : length; ; d += sign) {
+          const c = this.at(x + d * dx, y + d * dy);
           if (!c?.letter) break;
           if (c.y < this.top || c.y > this.bottom) return null;
           if (sign < 0) left = c.letter + left;
@@ -181,8 +182,7 @@ const WordGame = (() => {
       return {left, right, value};
     }
 
-    // Find a real completion for an unfinished entry. This checks the rack,
-    // board boundaries, and perpendicular words before showing a preview.
+    // Distinguish an unfinished entry from one with no available slots.
     completion(x, y, dx, dy, word, rack, connected, added, steps = 0) {
       const c = this.at(x, y);
       if (steps && connected && added && !c?.letter && this.lexicon.words.has(word)) return steps;
@@ -196,7 +196,7 @@ const WordGame = (() => {
         }
         if (!reachable) return 0;
       }
-      const cross = this.cross(c, dx, dy);
+      const cross = this.neighbors(x, y, dy, dx);
       if (!cross) return 0;
       for (const letter of new Set(rack)) {
         if (cross.value && !this.lexicon.words.has(cross.left + letter + cross.right)) continue;
@@ -207,22 +207,26 @@ const WordGame = (() => {
       return 0;
     }
 
-    find(word) {
-      const exact = this.lexicon.words.has(word);
-      const prefix = this.lexicon.prefixes.has(word);
-      const slots = [], partials = [];
-      if (!exact && !prefix) return {slots, state: "invalid"};
+    find(entry) {
+      if (!entry) return {slots:[], state:"empty"};
+      const candidates = [], partials = [];
       const rack = this.rack.join("");
 
       for (const down of [false, true]) {
         const dx = +!down, dy = +down;
-        for (let y = this.top; y <= this.bottom - (word.length-1) * dy; y++) {
-          for (let x = 0; x < WIDTH - (word.length-1) * dx; x++) {
-            if (this.at(x-dx, y-dy)?.letter) continue;
+        for (let y = this.top; y <= this.bottom - (entry.length-1) * dy; y++) {
+          for (let x = 0; x < WIDTH - (entry.length-1) * dx; x++) {
+            const edges = this.neighbors(x, y, dx, dy, entry.length);
+            if (!edges) continue;
+            const word = edges.left + entry + edges.right;
+            const exact = this.lexicon.words.has(word);
+            const prefix = this.lexicon.prefixes.has(word);
+            if (!exact && !prefix) continue;
+            const startX = x - dx * edges.left.length, startY = y - dy * edges.left.length;
             let sum = 0, multiplier = 1, shared = 0, added = "", remaining = rack;
             const tiles = [], crosses = [];
             for (let i = 0; i < word.length; i++) {
-              const c = this.at(x+i*dx, y+i*dy);
+              const c = this.at(startX+i*dx, startY+i*dy);
               const letter = word[i], points = scoreOf(letter);
               if (c.letter) {
                 if (c.letter !== letter) break;
@@ -230,7 +234,7 @@ const WordGame = (() => {
                 sum += points;
               } else {
                 if (!remaining.includes(letter)) break;
-                const cross = this.cross(c, dx, dy);
+                const cross = this.neighbors(c.x, c.y, dy, dx);
                 if (!cross || (cross.value && !this.lexicon.words.has(cross.left + letter + cross.right))) break;
                 const value = points * (c.bonus === "2L" ? 2 : c.bonus === "3L" ? 3 : 1);
                 const times = c.bonus === "2W" ? 2 : 1;
@@ -251,48 +255,43 @@ const WordGame = (() => {
               tiles.push(c);
             }
             if (tiles.length !== word.length) continue;
-            const nx = x + dx*word.length, ny = y + dy*word.length;
-            const slot = {id:slotKey(x,y,down), tiles, down, added, shared, word};
-            const connected = shared > 0;
-            if (exact && connected && added && !this.at(nx,ny)?.letter) {
-              slot.words = [{word, score:sum*multiplier, x, y, down}, ...crosses];
+            if (exact && shared && added) {
+              const slot = {id:slotKey(x,y,down), tiles, down, added, shared, word, entry};
+              slot.words = [{word, score:sum*multiplier, x:startX, y:startY, down}, ...crosses];
               slot.score = slot.words.reduce((total, item) => total + item.score, 0);
-              slots.push(slot);
-            } else if (prefix) partials.push({slot,nx,ny,dx,dy,remaining,connected});
+              candidates.push(slot);
+            } else if (prefix) {
+              partials.push([startX + dx*word.length, startY + dy*word.length,
+                dx, dy, word, remaining, !!shared, !!added]);
+            }
           }
         }
       }
-      if (slots.length) {
-        slots.sort((a,b) => b.shared-a.shared || b.score-a.score);
+      if (candidates.length) {
+        // Prefer the exact entry when both it and a longer word fit.
+        candidates.sort((a,b) => Number(b.word === entry) - Number(a.word === entry) ||
+          b.shared-a.shared || b.score-a.score);
+        // A single tile can complete two words, or match at multiple offsets.
+        // Offer each distinct set of new tiles just once.
+        const seen = new Set();
+        const slots = candidates.filter(slot => {
+          const key = slot.tiles.filter(c => !c.letter).map(c => c.x + "," + c.y).join("/") + slot.added;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
         return {slots, state:"ready"};
       }
-      // An entry like B before OWL still needs the full word. Show that
-      // completion only if the board already supplies the entire suffix.
-      for (const {slot,nx,ny,dx,dy} of partials) {
-        if (!slot.added) continue;
-        let suffix = "";
-        for (let x = nx, y = ny; this.at(x,y)?.letter; x += dx, y += dy) {
-          if (y > this.bottom) { suffix = ""; break; }
-          suffix += this.at(x,y).letter;
-        }
-        if (suffix && this.lexicon.words.has(word + suffix)) slot.boardWord = word + suffix;
-      }
-      // Prefer visible completions and connected previews over distant slots.
-      partials.sort((a,b) => Number(!!b.slot.boardWord) - Number(!!a.slot.boardWord) ||
-        b.slot.shared - a.slot.shared);
-      for (const {slot,nx,ny,dx,dy,remaining,connected} of partials) {
-        if (!connected && !slot.boardWord && slots.length >= 4) break;
-        if (slot.boardWord || this.completion(nx,ny,dx,dy,word,remaining,connected,!!slot.added)) slots.push(slot);
-        if (slots.length === 12) break;
-      }
-      return {slots, state:slots.length ? "prefix" : "blocked"};
+      if (partials.some(args => this.completion(...args))) return {slots:[], state:"prefix"};
+      const known = this.lexicon.words.has(entry) || this.lexicon.prefixes.has(entry);
+      return {slots:[], state:known ? "blocked" : "invalid"};
     }
 
     play(slot) {
       // Recheck at commit time in case the selected row has scrolled out.
       if (!slot) return false;
-      const result = this.find(slot.word);
-      const current = result.slots.find(s => s.id === slot.id);
+      const result = this.find(slot.entry);
+      const current = result.slots.find(s => s.id === slot.id && s.word === slot.word && s.added === slot.added);
       if (result.state !== "ready" || !current) return false;
       const used = tileIndices(this.rack, current.added);
       this.rack = this.rack.filter((_, i) => !used.includes(i));

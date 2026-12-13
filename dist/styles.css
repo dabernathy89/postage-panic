@@ -334,7 +334,6 @@ nav .key svg { width: 50%; height: 50%; filter: drop-shadow(0 2px #211b52) }
 .bonus::before { top: .65cqw; left: .65cqw }
 .bonus::after { bottom: .85cqw; right: .65cqw }
 .bonus[data-slot]::before, .bonus[data-slot]::after { display: none }
-.cell.continuation { background: #376361 }
 .cell[data-slot]:has(.tile) { background: #121030 }
 .bonus > span:not(.ghost) { transform: translateY(-.18cqw) }
 .tile {
@@ -402,7 +401,6 @@ nav .key svg { width: 50%; height: 50%; filter: drop-shadow(0 2px #211b52) }
   --shade: #30827a;
   color: #133347;
 }
-.tile.preview.unfinished { filter: saturate(.55) }
 .outlines { position: absolute; inset: 0; pointer-events: none; z-index: 2 }
 .selection, .crossing {
   position: absolute;
@@ -412,7 +410,6 @@ nav .key svg { width: 50%; height: 50%; filter: drop-shadow(0 2px #211b52) }
   box-shadow: 0 0 0 .36cqw #184e50, 0 0 1.3cqw #62ffb46e;
   border-radius: .7cqw;
 }
-.selection.unfinished { border-style: dashed; border-color: #c5fce7 }
 .crossing {
   border-color: #ff9ed8;
   box-shadow: 0 0 0 .32cqw #7b245d, 0 0 1.5cqw #ff67c9b0, inset 0 0 .8cqw #ec228880;

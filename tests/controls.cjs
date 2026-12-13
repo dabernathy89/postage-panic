@@ -18,9 +18,13 @@ async function run() {
     await desktop.clock.runFor(32);
     assert.equal(await meter(), 0);
     await desktop.keyboard.type("s");
-    assert.equal(await desktop.textContent("#status"), "Type SCAT");
+    assert.match(await desktop.textContent("#status"), /^\+\d+$/);
+    assert.equal(await desktop.getAttribute("#place","aria-disabled"), "false");
+    await desktop.keyboard.type("t");
+    assert.equal(await desktop.textContent("#status"), "Partial word");
     assert.equal(await desktop.getAttribute("#place","aria-disabled"), "true");
-    await desktop.keyboard.type("tar");
+    assert.equal(await desktop.locator(".selection").count(),0);
+    await desktop.keyboard.type("ar");
     assert.equal(await desktop.textContent("#status"), "+10");
     assert.deepEqual(await desktop.locator("#breakdown span").allTextContents(), ["STAR +4","SCAT +6"]);
     assert.equal(await desktop.locator(".crossing").count(), 1);
@@ -67,7 +71,7 @@ async function run() {
     assert.equal(await desktop.textContent("#pace"), "7.00 seconds per row");
     assert.equal(await desktop.isVisible("#last-play"), false);
     await desktop.close();
-    console.log("PASS desktop word hint, placement, timer, pause and speed increase");
+    console.log("PASS desktop word completion, placement, timer, pause and speed increase");
 
     const p = await browser.newPage({viewport:{width:390, height:844}, isMobile:true, hasTouch:true, deviceScaleFactor:2.5});
     p.on('pageerror', e => errors.push(e.message));
