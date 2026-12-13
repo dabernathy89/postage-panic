@@ -1,0 +1,133 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const {Game, Dictionary, tileIndices, WIDTH} = require("../dist/engine.js");
+
+const source = fs.readFileSync(path.join(__dirname, "../dist/assets/words.js"), "utf8");
+const lexicon = new Dictionary(source.split('"')[1]);
+
+function emptyBoard(words) {
+  const game = new Game(new Dictionary(words));
+  for (const row of game.rows) {
+    for (const c of row.cells) { c.letter = ""; c.bonus = ""; }
+  }
+  return game;
+}
+
+test("opening words have reachable, distinct slots with new and shared letters", () => {
+  const game = new Game(lexicon);
+  for (const word of ["STAR","RATE","AT","DOG","CAT","CATS","EAT","ART","SAD","TEST"]) {
+    const {slots,state} = game.find(word);
+    assert.equal(state, "ready", word);
+    assert.equal(new Set(slots.map(s => s.id)).size, slots.length);
+    for (const slot of slots) {
+      assert.ok(slot.shared >= 1 && slot.added.length >= 1);
+      assert.equal(slot.added.length + slot.shared,word.length);
+      assert.ok(tileIndices(game.rack,slot.added));
+    }
+  }
+  const {slots} = game.find("RATE");
+  assert.ok(slots.some(s => s.down) && slots.some(s => !s.down));
+  assert.equal(game.find("ZZZZ").state, "invalid");
+  assert.equal(game.find("HELLO").state, "blocked");
+});
+
+test("only completable prefixes are highlighted and cannot be placed", () => {
+  const game = emptyBoard("STAR");
+  game.at(4,4).letter = "A";
+  game.rack = [..."STR"];
+  for (const word of ["S","ST","STA"]) {
+    const {state,slots} = game.find(word);
+    assert.equal(state,"prefix");
+    assert.deepEqual(slots.map(s=>s.id).sort(),["2:4:0","4:2:1"]);
+    assert.equal(game.play(slots[0]),false);
+  }
+  game.rack = [..."ST"];
+  assert.equal(game.find("ST").state,"blocked");
+  assert.equal(game.count,0);
+});
+
+test("placements consume only new letters, refill the bank, and cannot be replayed", () => {
+  const game = new Game(lexicon);
+  const slot = game.find("CATS").slots.find(s=>s.added==="S");
+  const before = game.rack.filter(ch => ch !== "S");
+  assert.ok(game.play(slot));
+  assert.equal(game.score,6);
+  assert.equal(game.count,1);
+  assert.equal(game.rack.length,8);
+  assert.deepEqual(game.rack.slice(0,7),before);
+  assert.equal(game.at(5,2).letter,"S");
+  assert.equal(game.play(slot),false);
+  assert.equal(game.score,6);
+});
+
+test("the full run is required, and cross words are checked and scored", () => {
+  const game = emptyBoard("AT CAT CATS");
+  game.at(3,4).letter = "C";
+  game.at(4,3).letter = "B";
+  game.rack = [..."ATS"];
+  assert.equal(game.find("CAT").slots.some(s=>s.id==="3:4:0"),false);
+  game.at(4,3).letter = "D";
+  game.lexicon.words.add("DA");
+  game.at(4,4).bonus = "2W";
+  game.at(5,4).bonus = "3L";
+  const slot = game.find("CAT").slots.find(s=>s.id==="3:4:0");
+  assert.equal(slot.score,(3+1+3)*2 + (2+1)*2);
+  assert.ok(game.play(slot));
+  assert.equal(game.at(4,4).bonus,"");
+  assert.equal(game.at(5,4).bonus,"");
+  assert.equal(game.find("AT").slots.some(s=>s.id==="4:4:0"),false);
+  game.rack = ["S"];
+  assert.equal(game.find("CATS").slots.find(s=>s.id==="3:4:0").score,6);
+});
+
+test("duplicates need enough bank tiles, and disconnected plays are rejected", () => {
+  const game = emptyBoard("TREE");
+  game.at(3,4).letter = "R";
+  game.rack = [..."TRE"];
+  assert.equal(game.find("TREE").state,"blocked");
+  game.rack.push("E");
+  const {slots} = game.find("TREE");
+  assert.equal(slots.length,2);
+  assert.ok(slots.every(s => s.shared===1));
+  assert.deepEqual(tileIndices(game.rack,"TEE"),[0,2,3]);
+  assert.equal(tileIndices(game.rack,"EEE"),null);
+});
+
+test("a slot follows the same tiles until it leaves the playable area", () => {
+  const game = new Game(lexicon);
+  const slot = game.find("SAT").slots.find(s=>s.id==="5:7:0");
+  game.scroll(1.6);
+  assert.ok(game.find("SAT").slots.some(s=>s.id===slot.id));
+  game.scroll(.7);
+  assert.equal(game.play(slot),false);
+  game.scroll(.7);
+  assert.equal(game.at(5,7),undefined);
+  assert.equal(game.score,0);
+});
+
+test("scrolling is bounded and replaces old seeds during long games", () => {
+  const game = new Game(lexicon,13);
+  for (let i = 0; i<1000; i++) {
+    game.scroll(.35);
+    assert.equal(game.rows.length,14);
+    assert.equal(game.rows[0].cells.length,WIDTH);
+    assert.equal(game.rows[0].y,-1-game.rowNumber);
+    assert.ok(game.rows.some(row=>row.cells.some(c => c.letter)));
+    assert.ok(game.rows.every(row=>row.cells.every(c=>!c.letter || !c.bonus)));
+  }
+  assert.equal(game.at(2,2),undefined);
+});
+
+test("shuffling changes order without consuming tiles or changing the score", () => {
+  const game = new Game(lexicon);
+  const original = game.rack.slice();
+  game.shuffle();
+  assert.notDeepEqual(original,game.rack);
+  assert.deepEqual([...game.rack].sort(),original.sort());
+  game.redraw();
+  assert.equal(game.rack.length,8);
+  assert.ok(game.rack.filter(c=>"AEIOU".includes(c)).length >= 3);
+  assert.equal(game.score,0);
+});

@@ -1,0 +1,428 @@
+"use strict";
+(() => {
+  const {Dictionary, Game, WIDTH, scoreOf, tileIndices} = WordGame;
+  const $ = selector => document.querySelector(selector);
+  const main = $("main");
+  const word = $("#word");
+  const track = $("#track");
+  const rack = $("#rack");
+  const dialog = $("dialog");
+  const BONUS = {"2L":"double","3L":"triple","2W":"word-bonus"};
+  const lexicon = new Dictionary(wordList);
+  const icons = {
+    pause: [12,12,"M1 0h4v12H1zM8 0h4v12H8z"],
+    help: [12,14,"M2 0h8v2h2v5h-2v1H8v2H4V7h2V6h2V3H4v2H0V2h2zM4 11h4v3H4z"],
+    sound: [18,16,"M0 5h3V4h2V2h2V0h2v16H7v-2H5v-2H3v-1H0zM11 5h2v6h-2zM14 2h2v2h-2zm2 2h2v8h-2zm-2 8h2v2h-2z"],
+    muted: [19,16,"M0 5h3V4h2V2h2V0h2v16H7v-2H5v-2H3v-1H0zM11 4h2v2h-2zm6 0h2v2h-2zm-4 2h4v4h-4zm-2 4h2v2h-2zm6 0h2v2h-2z"],
+    keyboard: [22,14,"M0 0h22v14H0zM2 2v10h18V2zM4 4h2v2H4zm4 0h2v2H8zm4 0h2v2h-2zm4 0h2v2h-2zM4 8h2v2H4zm4 0h6v2H8zm8 0h2v2h-2z"],
+    enter: [16,14,"M13 0h3v10H6v2h2v2H4v-2H2v-2H0V7h2V5h2V3h4v2H6v2h7z"],
+    shuffle: [22,20,"M0 3h6v2h2v3H5V6H0z M0 14h5v-2h2v-2h2V8h2V6h2V3h4V0h2v2h2v2h1v1h-1v2h-2v2h-2V6h-2v2h-2v2h-2v2H9v2H7v3H0z M12 12h3v2h2v-3h2v2h2v2h1v1h-1v2h-2v2h-2v-3h-4v-2h-1z"],
+    previous: [8,12,"M5 0h3v3H6v2H4v2h2v2h2v3H5v-2H3V8H1V7H0V5h1V4h2V2h2z"],
+    next: [8,12,"M0 0h3v2h2v2h2v1h1v2H7v1H5v2H3v2H0V9h2V7h2V5H2V3H0z"],
+    erase: [18,14,"M4 0h14v14H4v-2H2v-2H0V4h2V2h2zM5 2v2H4v1H2v4h2v1h1v2h11V2zM7 4h2v2H7zm4 0h2v2h-2zM9 6h2v2H9zm-2 2h2v2H7zm4 0h2v2h-2z"],
+    close: [12,12,"M0 0h3v2h2v2h2V2h2V0h3v3h-2v2H8v2h2v2h2v3H9v-2H7V8H5v2H3v2H0V9h2V7h2V5H2V3H0z"],
+    fall: [7,12,"M0 0h2v1h1v1h1V1h1V0h2v3H5v1H4v1H3V4H2V3H0zM0 7h2v1h1v1h1V8h1V7h2v3H5v1H4v1H3v-1H2v-1H0z"]
+  };
+
+  function sprite(rows) {
+    const palette = {o:"#fa8c3f",d:"#bc572e",y:"#ffce47",w:"#fff5a2",l:"#ffe77c",b:"#884543",p:"#b892ff",v:"#8356c5",a:"#e2cdff"};
+    let paths = "";
+    rows.forEach((line,y) => [...line].forEach((c,x) => {
+      if (palette[c]) paths += '<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+palette[c]+'"/>';
+    }));
+    return '<svg viewBox="0 0 '+rows[0].length+' '+rows.length+'" shape-rendering="crispEdges" aria-hidden="true">'+paths+'</svg>';
+  }
+
+  function icon(target, name) {
+    if (name === "star") {
+      target.innerHTML = sprite([
+        ".......w.......","......lwy......","......lwy......",".....lwwyy.....",".....lwyyy.....",
+        "lllllwwyyyyyyyy","olwwwwyyyyyyyyo",".olyyyyyyyyyoo.","..olyyyyyyyoo..","...lyyyyyyyo...",
+        "...lyyyyyyyo...","..lyyyyoyyyyo..","..lyyoo.ooyyo..","..loo.....ooo..","..o.........o.."
+      ]);
+    } else if (name === "trophy") {
+      target.innerHTML = sprite([
+        "...wwwwwwwww...","...lyyyyyyyo...","wwwwlwyyyyyoyyy","l..ylwyyyyyo..o","l..ylwyyyyyo..o",
+        ".y.ylwyyyyoo.o.",".y..lyyyyo...o.","..ooooyyooooo..",".....oyyo......","......yo.......",
+        "......yo.......","....lyyyyyo....","...bbbbbbbbb...","...vllyyylov...","..vvvvvvvvvvv.."
+      ]);
+    } else {
+      const [w,h,d] = icons[name];
+      target.innerHTML = '<svg viewBox="0 0 '+w+' '+h+'" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="'+d+'"/></svg>';
+    }
+  }
+  document.querySelectorAll("[data-icon]").forEach(el => icon(el,el.dataset.icon));
+  for (let i = 0; i < 47; i++) {
+    const mote = document.createElement("i");
+    mote.className = i < 13 ? "spark" : (i % 6 ? "" : "glint");
+    mote.style.left = (i%2 ? 72 : 1) + (i*7.33)%27 + "%";
+    mote.style.top = ((i < 13 ? 82 : 0) + (i*17.83)%(i < 13 ? 18 : 42)) + "%";
+    mote.style.animationDelay = -i*1.31+"s";
+    $("#stars").append(mote);
+  }
+
+  const get = key => { try { return localStorage.getItem("wordgame." + key); } catch { return null; } };
+  const save = (key,value) => { try { localStorage.setItem("wordgame." + key, value); } catch { /* Storage can be disabled. */ } };
+  let best = Number(get("best")) || 0;
+  let sound = get("sound") !== "off";
+  let secondsPerRow = [7,13,22].includes(Number(get("speed"))) ? Number(get("speed")) : 13;
+  let audio;
+  function playSound(notes, volume = .032) {
+    if (!sound || !window.AudioContext) return;
+    try {
+      audio ??= new AudioContext();
+      if (audio.state === "suspended") audio.resume();
+      notes.forEach((hz, i) => {
+        const wave = audio.createOscillator();
+        const gain = audio.createGain();
+        const start = audio.currentTime + i * .074;
+        wave.type = "triangle";
+        wave.frequency.value = hz;
+        gain.gain.setValueAtTime(0, start);
+        gain.gain.linearRampToValueAtTime(volume, start+.007);
+        gain.gain.exponentialRampToValueAtTime(.0001, start+.15);
+        wave.connect(gain).connect(audio.destination);
+        wave.start(start);
+        wave.stop(start+.16);
+      });
+    } catch { /* Sounds are optional. */ }
+  }
+  function updateSound() {
+    const button = $("#sound");
+    icon(button, sound ? "sound" : "muted");
+    button.title = sound ? "Mute sound" : "Enable sound";
+    button.setAttribute("aria-label",button.title);
+  }
+  $("#sound").onclick = () => {
+    sound = !sound;
+    save("sound",sound ? "on" : "off");
+    updateSound();
+    playSound([660,880]);
+  };
+  updateSound();
+
+  let game, last;
+  let result = {slots:[],state:"empty"};
+  let index = 0;
+  let manualSelection = false;
+  const active = () => result.slots[index];
+  const selection = document.createElement("div");
+  const cells = new Map();
+  const highlighted = new Map();
+
+  function tile(letter, type = "") {
+    const el = document.createElement(type === "rack" ? "button" : "div");
+    el.className = "tile " + type;
+    el.dataset.letter = letter;
+    el.setAttribute("aria-label",letter + ", " + scoreOf(letter) + " points");
+    el.innerHTML = '<span class="letter">'+letter+'</span><small>'+scoreOf(letter)+'</small>';
+    return el;
+  }
+
+  function drawRack() {
+    rack.replaceChildren(...game.rack.map(letter => tile(letter,"rack")));
+  }
+
+  function markRack() {
+    const used = tileIndices(game.rack,active()?.added || "") || [];
+    [...rack.children].forEach((button,i) => button.classList.toggle("used",used.includes(i)));
+  }
+
+  function drawCell(c, el) {
+    el.className = "cell";
+    el.replaceChildren();
+    delete el.dataset.slot;
+    if (c.letter) el.append(tile(c.letter));
+    else if (c.bonus) {
+      el.classList.add("bonus",BONUS[c.bonus]);
+      const label = document.createElement("span");
+      label.textContent = c.bonus;
+      el.append(label);
+    }
+  }
+
+  function drawBoard() {
+    cells.clear();
+    highlighted.clear();
+    const fragment = document.createDocumentFragment();
+    for (const row of game.rows) {
+      for (const c of row.cells) {
+        const el = document.createElement("div");
+        drawCell(c, el);
+        el.addEventListener("click", () => onCell(c));
+        fragment.append(el);
+        cells.set(c, el);
+      }
+    }
+    track.replaceChildren(fragment);
+  }
+
+  function onCell(c) {
+    if (c.y < game.top || c.y > game.bottom) return;
+    const hits = highlighted.get(c);
+    if (hits && !c.letter) {
+      const current = hits.indexOf(index);
+      choose(hits[(current + 1) % hits.length]);
+    } else if (c.letter) append(c.letter);
+  }
+
+  function drawSlots() {
+    selection.remove();
+    track.querySelector(".continuation")?.classList.remove("continuation");
+    for (const c of highlighted.keys()) {
+      const el = cells.get(c);
+      if (el) drawCell(c,el);
+    }
+    highlighted.clear();
+    const current = active();
+    if (!current) return;
+    const incomplete = result.state !== "ready";
+    result.slots.forEach((slot,i) => {
+      for (const c of slot.tiles) {
+        if (!highlighted.has(c)) highlighted.set(c,[]);
+        highlighted.get(c).push(i);
+      }
+    });
+    for (const [c,hits] of highlighted) {
+      const el = cells.get(c);
+      el.dataset.slot = "";
+      const selected = hits.includes(index);
+      if (c.letter) continue;
+      const letters = hits.map(i => word.value[result.slots[i].tiles.indexOf(c)]);
+      if (selected) {
+        el.append(tile(letters[hits.indexOf(index)], "preview" + (incomplete ? " unfinished" : "")));
+      } else {
+        const ghost = document.createElement("span");
+        const multiple = new Set(letters).size > 1;
+        ghost.className = "ghost" + (multiple ? " multi" : "");
+        ghost.textContent = multiple ? "·" : letters[0];
+        el.append(ghost);
+      }
+    }
+    const start = current.tiles[0];
+    const length = current.tiles.length + Number(incomplete);
+    if (incomplete) {
+      const hint = game.at(start.x + (current.down ? 0 : length-1),start.y + (current.down ? length-1 : 0));
+      cells.get(hint).classList.add("continuation");
+    }
+    selection.className = "selection" + (incomplete ? " unfinished" : "");
+    selection.style.left = 100 * start.x / WIDTH + "%";
+    selection.style.top = 100 * (start.y - game.rows[0].y) / game.rows.length + "%";
+    selection.style.width = 100 * (current.down ? 1 : length) / WIDTH + "%";
+    selection.style.height = 100 * (current.down ? length : 1) / game.rows.length + "%";
+    track.append(selection);
+  }
+
+  function updateEntry() {
+    const {state,slots} = result;
+    const ready = state === "ready";
+    const text = {empty:"",invalid:"Not in list",blocked:"No slots",prefix:"Partial word"};
+    $("#status").textContent = ready ? "+"+active().score : text[state];
+    $("#status").dataset.kind = state;
+    $("#cycle").hidden = slots.length <= 1;
+    $("#position").textContent = (index+1)+"/"+slots.length;
+    $("#place").setAttribute("aria-disabled",String(!ready));
+    $("#erase").hidden = !word.value;
+    word.style.fontSize = "";
+    if (word.value && word.scrollWidth > word.clientWidth) {
+      const scale = (word.clientWidth-4) / word.scrollWidth;
+      word.style.fontSize = Math.max(16,parseFloat(getComputedStyle(word).fontSize)*scale)+"px";
+    }
+    if (active()) {
+      const {tiles,down} = active();
+      $("#announce").textContent = "Slot "+(index+1)+" of "+slots.length+", "+(down ? "down" : "across")+
+        ", row "+(tiles[0].y-game.top+1)+", column "+(tiles[0].x+1);
+    }
+    markRack();
+    drawSlots();
+  }
+
+  function refresh(preserve = false) {
+    const start = (preserve || manualSelection) && active()?.id;
+    result = word.value ? game.find(word.value) : {slots:[],state:"empty"};
+    const next = result.slots.findIndex(s => s.id === start);
+    if (next < 0) manualSelection = false;
+    index = Math.max(0,next);
+    updateEntry();
+  }
+
+  function choose(i) {
+    if (!result.slots.length) return;
+    manualSelection = true;
+    index = (i + result.slots.length) % result.slots.length;
+    updateEntry();
+    playSound([586],.024);
+  }
+
+  function setWord(value) {
+    word.value = value.toUpperCase().replace(/[^A-Z]/g, "").slice(0,word.maxLength);
+    refresh();
+  }
+
+  function append(letter) {
+    setWord(word.value + letter);
+    playSound([356 + word.value.length * 32], .02);
+  }
+
+  function updateScore() {
+    $("#score").textContent = game.score;
+    if (game.score > best) {
+      best = game.score;
+      save("best",best);
+    }
+    $("#best").textContent = best;
+  }
+
+  function place() {
+    const slot = active();
+    if (result.state !== "ready" || !game.play(slot)) {
+      const field = $(".field");
+      field.classList.remove("shake");
+      void field.offsetWidth;
+      field.classList.add("shake");
+      playSound([195,146]);
+      return;
+    }
+    const center = slot.tiles[Math.floor((slot.tiles.length-1)/2)];
+    const effect = $("#effect");
+    effect.classList.remove("show");
+    effect.textContent = "+" + slot.score;
+    effect.style.left = (2.45 + (center.x+.5)*95.1/WIDTH)+"%";
+    effect.style.top = (2.45 + (center.y+game.rowNumber+game.offset+.2)*95.1/WIDTH)+"cqw";
+    void effect.offsetWidth;
+    effect.classList.add("show");
+    drawRack();
+    setWord("");
+    for (const c of slot.tiles) cells.get(c).firstElementChild.classList.add("landed");
+    updateScore();
+    $("#announce").textContent = slot.word+" placed for "+slot.score+" points";
+    playSound([523,659,784,1047],.05);
+  }
+
+  function reset() {
+    const tall = matchMedia("(max-aspect-ratio: 3/5)").matches;
+    game = new Game(lexicon, tall ? 13 : 10);
+    word.maxLength = Math.max(game.height, WIDTH);
+    main.style.setProperty("--rows",game.height);
+    main.classList.toggle("tall",tall);
+    drawBoard();
+    drawRack();
+    updateScore();
+    setWord("");
+    moveBoard();
+  }
+
+  function moveBoard() {
+    track.style.transform = "translate3d(0,"+(game.offset-1)*100/game.rows.length+"%,0)";
+  }
+
+  function tick(now) {
+    const dt = last ? Math.min(now-last,250) : 0;
+    last = now;
+    if (!dialog.open && !document.hidden && dt > 0) {
+      const {moved,changed} = game.scroll(dt/1000/secondsPerRow);
+      if (moved) drawBoard();
+      if (changed && word.value) refresh(true);
+      moveBoard();
+    }
+    requestAnimationFrame(tick);
+  }
+  document.addEventListener("visibilitychange", () => last = null);
+  reset();
+  requestAnimationFrame(tick);
+
+  word.addEventListener("input", () => {
+    const cursor = word.selectionStart;
+    const before = word.value.slice(0,cursor).replace(/[^A-Za-z]/g,"");
+    setWord(word.value);
+    word.setSelectionRange(before.length,before.length);
+    playSound([356 + word.value.length * 32], .02);
+  });
+  rack.addEventListener("click", event => {
+    const button = event.target.closest(".tile");
+    if (button) append(button.dataset.letter);
+  });
+  $("#place").onclick = place;
+  $("#previous").onclick = () => choose(index-1);
+  $("#next").onclick = () => choose(index+1);
+  $("#clear").onclick = () => setWord("");
+  $("#erase").onclick = () => setWord(word.value.slice(0,-1));
+  $("#shuffle").onclick = () => {
+    game.shuffle();
+    drawRack();
+    markRack();
+    playSound([392,466,523]);
+  };
+
+  function show(panel) {
+    for (const id of ["instructions","pause-menu","confirm"]) $("#"+id).hidden = panel !== id;
+    $("#dialog-title").textContent = {instructions:"How to play", "pause-menu":"Paused", confirm:"New game?"}[panel];
+    $("#pause-count").textContent = game.count;
+    $("#pause-score").textContent = game.score;
+    $("#pause-best").textContent = best;
+    dialog.querySelectorAll("[data-speed]").forEach(button =>
+      button.setAttribute("aria-pressed",String(+button.dataset.speed === secondsPerRow)));
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+    dialog.querySelector(panel === "pause-menu" ? "#resume" : ".close").focus({preventScroll:true});
+  }
+  function close() {
+    dialog.close();
+    last = null;
+  }
+  $("#help").onclick = $("#mobile-help").onclick = () => show("instructions");
+  $("#pause").onclick = $("#cancel").onclick = () => show("pause-menu");
+  $("#done").onclick = $("#resume").onclick = $(".close").onclick = close;
+  $("#exchange").onclick = () => {
+    game.redraw();
+    drawRack();
+    setWord("");
+    playSound([392,523,659]);
+    close();
+  };
+  $("#restart").onclick = () => show("confirm");
+  $("#reset").onclick = () => {
+    reset();
+    close();
+  };
+  dialog.querySelectorAll("[data-speed]").forEach(button => button.onclick = () => {
+    secondsPerRow = +button.dataset.speed;
+    save("speed",secondsPerRow);
+    dialog.querySelectorAll("[data-speed]").forEach(el => el.setAttribute("aria-pressed",String(el === button)));
+  });
+  dialog.addEventListener("click", e => {
+    if (e.target === dialog) close();
+  });
+  main.addEventListener("click", e => {
+    if (e.detail && e.target.closest("button")) e.target.closest("button").blur();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const key = e.key;
+    const focusedButton = e.target.closest("button:focus-visible");
+    if (dialog.open) {
+      if (key === " " && e.target === $("#resume")) {
+        e.preventDefault();
+        if (!e.repeat) close();
+      }
+      return;
+    }
+    if (key === "Escape") {
+      if (word.value) setWord("");
+      else show("pause-menu");
+    } else if (key === " " && (!focusedButton || focusedButton === $("#pause"))) {
+      if (!e.repeat) show("pause-menu");
+    } else if (key === "Enter" && (word.value || !focusedButton)) {
+      if (!e.repeat) place();
+    } else if (key === "Tab" && result.slots.length > 1) {
+      choose(index+(e.shiftKey ? -1 : 1));
+    } else if (key.startsWith("Arrow") && result.slots.length > 1) {
+      choose(index+((key === "ArrowLeft" || key === "ArrowUp") ? -1 : 1));
+    } else if (e.target !== word && key === "Backspace") {
+      setWord(word.value.slice(0,-1));
+    } else if (e.target !== word && /^[a-zA-Z]$/.test(key)) {
+      append(key.toUpperCase());
+    } else return;
+    e.preventDefault();
+  });
+})();
