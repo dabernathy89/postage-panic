@@ -18,7 +18,9 @@ A dashed preview marks a partial word. A solid outline marks a playable word. Ta
 
 On a phone, tap the tiles to enter a word without opening the keyboard. Tap the word field to type. The board and controls adjust to fit above the keyboard. The keyboard button hides it. Rotating the device preserves your current word, selected slot and score.
 
-Play continues until you start a new game or leave the page. The default speed is 13 seconds per row. Best score, sound, and speed preferences are stored in your browser when local storage is available.
+Play continues until you start a new game or leave the page. Each successful placement adds 0.5% of the base scrolling speed, even when it forms several words. The time per row is `base seconds / (1 + 0.005 × placements)`. Normal starts at 13 seconds per row and takes 6.5 seconds per row after 200 placements. Speed increases have no cap.
+
+The pause menu shows the current time per row. Switching between Slow, Normal and Fast keeps the accumulated increase. A new game starts at the selected base speed. Best score, sound, and base speed preferences are stored in your browser when local storage is available.
 
 ## Development
 

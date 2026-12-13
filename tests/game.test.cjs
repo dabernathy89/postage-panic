@@ -60,6 +60,7 @@ test("placements consume only new letters, refill the bank, and cannot be replay
   assert.equal(game.at(5,2).letter,"S");
   assert.equal(game.play(slot),false);
   assert.equal(game.score,6);
+  assert.equal(game.secondsPerRow(13),13 / 1.005);
 });
 
 test("the full run is required, and cross words are checked and scored", () => {
@@ -75,6 +76,7 @@ test("the full run is required, and cross words are checked and scored", () => {
   const slot = game.find("CAT").slots.find(s=>s.id==="3:4:0");
   assert.equal(slot.score,(3+1+3)*2 + (2+1)*2);
   assert.ok(game.play(slot));
+  assert.equal(game.secondsPerRow(13),13 / 1.005);
   assert.equal(game.at(4,4).bonus,"");
   assert.equal(game.at(5,4).bonus,"");
   assert.equal(game.find("AT").slots.some(s=>s.id==="4:4:0"),false);
@@ -93,6 +95,29 @@ test("duplicates need enough bank tiles, and disconnected plays are rejected", (
   assert.ok(slots.every(s => s.shared===1));
   assert.deepEqual(tileIndices(game.rack,"TEE"),[0,2,3]);
   assert.equal(tileIndices(game.rack,"EEE"),null);
+});
+
+test("speed increases linearly from each base speed with no cap", () => {
+  const game = new Game(lexicon);
+  for (const [count, multiplier] of [[0,1], [1,1.005], [10,1.05], [50,1.25], [100,1.5], [200,2], [500,3.5]]) {
+    game.count = count;
+    for (const base of [22,13,7]) {
+      assert.equal(game.secondsPerRow(base), base / multiplier);
+    }
+  }
+});
+
+test("only a successful placement changes speed and a new game resets it", () => {
+  const game = new Game(lexicon);
+  game.scroll(.25);
+  assert.equal(game.play(game.find("ST").slots[0]),false);
+  assert.equal(game.secondsPerRow(13),13);
+  assert.ok(game.play(game.find("STAR").slots[0]));
+  assert.equal(game.offset,.25);
+  game.shuffle();
+  game.redraw();
+  assert.equal(game.secondsPerRow(13),13 / 1.005);
+  assert.equal(new Game(lexicon).secondsPerRow(13),13);
 });
 
 test("a slot follows the same tiles until it leaves the playable area", () => {

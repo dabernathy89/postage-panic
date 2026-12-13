@@ -70,7 +70,7 @@
   const save = (key,value) => { try { localStorage.setItem("wordgame." + key, value); } catch { /* Storage can be disabled. */ } };
   let best = Number(get("best")) || 0;
   let sound = get("sound") !== "off";
-  let secondsPerRow = [7,13,22].includes(Number(get("speed"))) ? Number(get("speed")) : 13;
+  let baseSeconds = [7,13,22].includes(Number(get("speed"))) ? Number(get("speed")) : 13;
   let audio;
   function playSound(notes, volume = .032) {
     if (!sound || !window.AudioContext) return;
@@ -334,7 +334,7 @@
     const dt = last ? Math.min(now-last,250) : 0;
     last = now;
     if (!dialog.open && !document.hidden && dt > 0) {
-      const {moved,changed} = game.scroll(dt/1000/secondsPerRow);
+      const {moved,changed} = game.scroll(dt / 1000 / game.secondsPerRow(baseSeconds));
       if (moved) drawBoard();
       if (changed && word.value) refresh(true);
       moveBoard();
@@ -434,14 +434,19 @@
     playSound([392,466,523]);
   };
 
+  function updateSpeedControls() {
+    dialog.querySelectorAll("[data-speed]").forEach(button =>
+      button.setAttribute("aria-pressed",String(+button.dataset.speed === baseSeconds)));
+    $("#pace").textContent = game.secondsPerRow(baseSeconds).toFixed(2) + " seconds per row";
+  }
+
   function show(panel) {
     for (const id of ["instructions","pause-menu","confirm"]) $("#"+id).hidden = panel !== id;
     $("#dialog-title").textContent = {instructions:"How to play", "pause-menu":"Paused", confirm:"New game?"}[panel];
     $("#pause-count").textContent = game.count;
     $("#pause-score").textContent = game.score;
     $("#pause-best").textContent = best;
-    dialog.querySelectorAll("[data-speed]").forEach(button =>
-      button.setAttribute("aria-pressed",String(+button.dataset.speed === secondsPerRow)));
+    updateSpeedControls();
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
     dialog.querySelector(panel === "pause-menu" ? "#resume" : ".close").focus({preventScroll:true});
@@ -466,9 +471,9 @@
     close();
   };
   dialog.querySelectorAll("[data-speed]").forEach(button => button.onclick = () => {
-    secondsPerRow = +button.dataset.speed;
-    save("speed",secondsPerRow);
-    dialog.querySelectorAll("[data-speed]").forEach(el => el.setAttribute("aria-pressed",String(el === button)));
+    baseSeconds = +button.dataset.speed;
+    save("speed",baseSeconds);
+    updateSpeedControls();
   });
   dialog.addEventListener("click", e => {
     if (e.target === dialog) close();

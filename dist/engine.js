@@ -2,6 +2,7 @@
 
 const WordGame = (() => {
   const WIDTH = 11;
+  const SPEED_GAIN_PER_WORD = 0.005;
   const POINTS = [1,3,3,2,1,4,2,4,1,8,5,1,3,1,1,3,10,1,1,1,1,4,4,8,4,10];
   const BANK = "RASDETIG".split("");
   const VOWELS = "AAEEEEEIIOOU";
@@ -71,6 +72,11 @@ const WordGame = (() => {
     // World coordinates stay fixed as rows travel across the viewport.
     get top() { return -this.rowNumber - Number(this.offset >= 0.82); }
     get bottom() { return this.height - 1 - this.rowNumber - Number(this.offset > 0.18); }
+
+    // Each placement adds a fixed fraction of the original speed.
+    secondsPerRow(baseSeconds) {
+      return baseSeconds / (1 + this.count * SPEED_GAIN_PER_WORD);
+    }
 
     scroll(rows) {
       const top = this.top, bottom = this.bottom;

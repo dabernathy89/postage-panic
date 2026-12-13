@@ -85,7 +85,7 @@
         <p>Play across or down. Use at least one board letter and one new tile. Every word you form must be in the word list.</p>
         <p>A dashed outline marks a partial word. Tap a highlighted space, swipe across the board, or use Tab or the arrow keys to switch slots.</p>
         <p>Tap Place or press Enter to play. Your bank refills after each word.</p>
-        <p>Letters enter at the top and leave at the bottom. Tap Pause or press Space to change the speed or replace your bank.</p>
+        <p>Letters scroll off the bottom. Each word you place adds 0.5% of the base speed. Tap Pause or press Space to change the base speed or replace your bank.</p>
         <div class="multipliers">
           <span><b class="double">2L</b>Double letter</span>
           <span><b class="triple">3L</b>Triple letter</span>
@@ -101,12 +101,13 @@
           <span>Best <strong id="pause-best"></strong></span>
         </div>
         <fieldset>
-          <legend>Scroll speed</legend>
+          <legend>Base scroll speed</legend>
           <div class="speeds">
             <button class="key" data-speed="22">Slow</button>
             <button class="key" data-speed="13" aria-pressed="true">Normal</button>
             <button class="key" data-speed="7">Fast</button>
           </div>
+          <output id="pace" aria-label="Current scroll speed"></output>
         </fieldset>
         <button class="key positive wide" id="resume">Resume</button>
         <button class="key wide" id="exchange">Replace bank</button>

@@ -20,6 +20,14 @@ async function run() {
     const points = Number(await desktop.textContent("#status"));
     await desktop.keyboard.press("Enter");
     assert.equal(await desktop.textContent("#score"), String(points));
+    await desktop.keyboard.press("Space");
+    assert.equal(await desktop.textContent("#pace"), "12.94 seconds per row");
+    await desktop.click('[data-speed="7"]');
+    assert.equal(await desktop.textContent("#pace"), "6.97 seconds per row");
+    await desktop.click("#restart");
+    await desktop.click("#reset");
+    await desktop.click("#pause");
+    assert.equal(await desktop.textContent("#pace"), "7.00 seconds per row");
     await desktop.close();
     console.log("PASS desktop keyboard placement");
 
@@ -73,6 +81,9 @@ async function run() {
     assert.deepEqual(await bounds(), []);
     await p.tap('#place');
     assert.equal(await p.textContent('#score'), String(+predicted));
+    await p.tap('#pause');
+    assert.equal(await p.textContent('#pace'), '12.94 seconds per row');
+    await p.tap('#resume');
     await p.setViewportSize({width:390, height:844});
     await p.waitForTimeout(80);
     assert.equal(await p.textContent('#score'), String(+predicted));

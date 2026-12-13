@@ -608,6 +608,7 @@ fieldset { margin: 22px 0 10px; border: 0; padding: 0 }
 legend { margin: auto; padding: 0 0 10px; font-size: 1.52rem }
 .speeds button { flex: 1; height: 46px; font-size: 1.35rem }
 .speeds [aria-pressed="true"] { --face: #8d74d2; --bevel: #cdb6ff; --shade: #563e96; color: white }
+#pace { display: block; margin-top: 10px; text-align: center; color: #d7ceff }
 
 @media (min-aspect-ratio: 21/10) {
   .landscape { background-size: cover }
