@@ -2,7 +2,9 @@
 
 const WordGame = (() => {
   const WIDTH = 11;
-  const SPEED_GAIN_PER_WORD = 0.005;
+  const SPEED_GAIN_PER_WORD = 0.0075;
+  const FIRST_PENALTY_MS = 20000;
+  const REPEAT_PENALTY_MS = 5000;
   const POINTS = [1,3,3,2,1,4,2,4,1,8,5,1,3,1,1,3,10,1,1,1,1,4,4,8,4,10];
   const BANK = "RASDETIG".split("");
   const VOWELS = "AAEEEEEIIOOU";
@@ -45,6 +47,8 @@ const WordGame = (() => {
       this.random = random;
       this.score = 0;
       this.count = 0;
+      this.lastPlay = null;
+      this.msUntilPenalty = FIRST_PENALTY_MS;
       this.rack = BANK.slice();
       this.offset = 0;
       this.rows = Array.from({length: height + 1}, (_, i) => makeRow(i - 1));
@@ -76,6 +80,21 @@ const WordGame = (() => {
     // Each placement adds a fixed fraction of the original speed.
     secondsPerRow(baseSeconds) {
       return baseSeconds / (1 + this.count * SPEED_GAIN_PER_WORD);
+    }
+
+    // Only active play advances the penalty clock. A pause freezes both clocks.
+    advance(ms, baseSeconds) {
+      let lost = 0;
+      if (this.score > 0) {
+        this.msUntilPenalty -= ms;
+        if (this.msUntilPenalty <= 0) {
+          const due = 1 + Math.floor(-this.msUntilPenalty / REPEAT_PENALTY_MS);
+          lost = Math.min(this.score, due);
+          this.score -= lost;
+          this.msUntilPenalty += due * REPEAT_PENALTY_MS;
+        }
+      }
+      return {...this.scroll(ms / 1000 / this.secondsPerRow(baseSeconds)), lost};
     }
 
     scroll(rows) {
@@ -197,8 +216,8 @@ const WordGame = (() => {
         for (let y = this.top; y <= this.bottom - (word.length-1) * dy; y++) {
           for (let x = 0; x < WIDTH - (word.length-1) * dx; x++) {
             if (this.at(x-dx, y-dy)?.letter) continue;
-            let sum = 0, other = 0, multiplier = 1, shared = 0, added = "", remaining = rack;
-            const tiles = [];
+            let sum = 0, multiplier = 1, shared = 0, added = "", remaining = rack;
+            const tiles = [], crosses = [];
             for (let i = 0; i < word.length; i++) {
               const c = this.at(x+i*dx, y+i*dy);
               const letter = word[i], points = scoreOf(letter);
@@ -212,7 +231,15 @@ const WordGame = (() => {
                 if (!cross || (cross.value && !this.lexicon.words.has(cross.left + letter + cross.right))) break;
                 const value = points * (c.bonus === "2L" ? 2 : c.bonus === "3L" ? 3 : 1);
                 const times = c.bonus === "2W" ? 2 : 1;
-                if (cross.value) other += (cross.value + value) * times;
+                if (cross.value) {
+                  crosses.push({
+                    word: cross.left + letter + cross.right,
+                    score: (cross.value + value) * times,
+                    down: !down,
+                    x: c.x - dy * cross.left.length,
+                    y: c.y - dx * cross.left.length
+                  });
+                }
                 sum += value;
                 multiplier *= times;
                 remaining = remaining.replace(letter, "");
@@ -222,10 +249,13 @@ const WordGame = (() => {
             }
             if (tiles.length !== word.length) continue;
             const nx = x + dx*word.length, ny = y + dy*word.length;
-            const slot = {id:slotKey(x,y,down), tiles, down, added, shared, word, score:sum*multiplier+other};
+            const slot = {id:slotKey(x,y,down), tiles, down, added, shared, word};
             const connected = shared > 0;
-            if (exact && connected && added && !this.at(nx,ny)?.letter) slots.push(slot);
-            else if (prefix) partials.push({slot,nx,ny,dx,dy,remaining,connected});
+            if (exact && connected && added && !this.at(nx,ny)?.letter) {
+              slot.words = [{word, score:sum*multiplier, x, y, down}, ...crosses];
+              slot.score = slot.words.reduce((total, item) => total + item.score, 0);
+              slots.push(slot);
+            } else if (prefix) partials.push({slot,nx,ny,dx,dy,remaining,connected});
           }
         }
       }
@@ -258,6 +288,8 @@ const WordGame = (() => {
       }
       this.score += current.score;
       this.count++;
+      this.lastPlay = current;
+      this.msUntilPenalty = FIRST_PENALTY_MS;
       this.refill();
       return true;
     }

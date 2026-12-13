@@ -18,7 +18,13 @@ A dashed preview marks a partial word. A solid outline marks a playable word. Ta
 
 On a phone, tap the tiles to enter a word without opening the keyboard. Tap the word field to type. The board and controls adjust to fit above the keyboard. The keyboard button hides it. Rotating the device preserves your current word, selected slot and score.
 
-Play continues until you start a new game or leave the page. Each successful placement adds 0.5% of the base scrolling speed, even when it forms several words. The time per row is `base seconds / (1 + 0.005 × placements)`. Normal starts at 13 seconds per row and takes 6.5 seconds per row after 200 placements. Speed increases have no cap.
+## Scoring and pace
+
+The green outline shows the main word. Pink outlines mark additional words formed by the new tiles. A breakdown appears before and after a multiword play. You can review the last play in the pause menu. On the opening board, placing STAR down to extend CAT into SCAT scores 4 plus 6 for a total of 10. An unchanged word earns no extra points.
+
+After 20 seconds of active play without a successful placement, you lose 1 point. A countdown appears 5 seconds before the deduction. You lose 1 more point every 5 seconds until you place a word or reach zero. Pausing, opening help or switching away from the tab freezes the clock. Your best score stays intact.
+
+Each successful placement adds 0.75% of the base scrolling speed, even when it forms several words. The time per row is `base seconds / (1 + 0.0075 × placements)`. Normal starts at 13 seconds per row and takes 5.2 seconds per row after 200 placements. Speed increases have no cap.
 
 The pause menu shows the current time per row. Switching between Slow, Normal and Fast keeps the accumulated increase. A new game starts at the selected base speed. Best score, sound, and base speed preferences are stored in your browser when local storage is available.
 

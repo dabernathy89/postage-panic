@@ -27,6 +27,7 @@
           <div><span class="label">Best</span><output id="best">0</output></div>
         </div>
       </div>
+      <div id="idle" class="idle" role="timer" hidden></div>
       <nav aria-label="Game controls">
         <button class="key" id="help" aria-label="How to play" title="How to play" data-icon="help"></button>
         <button class="key" id="sound" aria-label="Mute sound" title="Mute sound" data-icon="sound"></button>
@@ -42,6 +43,8 @@
       <div class="scroll-mark" data-icon="fall" aria-hidden="true"></div>
       <div class="scroll-mark right" data-icon="fall" aria-hidden="true"></div>
       <div id="effect" aria-hidden="true"></div>
+      <div id="breakdown" class="tally" hidden></div>
+      <div id="compact-idle" class="idle" aria-hidden="true" hidden></div>
     </section>
     <section class="tray" aria-label="Letter bank">
       <div id="rack"></div>
@@ -83,15 +86,16 @@
       <section id="instructions" hidden>
         <p>Type a word or tap letters in your bank and on the board. Include the letters you reuse. For example, type CATS to add S to CAT.</p>
         <p>Play across or down. Use at least one board letter and one new tile. Every word you form must be in the word list.</p>
-        <p>A dashed outline marks a partial word. Tap a highlighted space, swipe across the board, or use Tab or the arrow keys to switch slots.</p>
-        <p>Tap Place or press Enter to play. Your bank refills after each word.</p>
-        <p>Letters scroll off the bottom. Each word you place adds 0.5% of the base speed. Tap Pause or press Space to change the base speed or replace your bank.</p>
+        <p>Tap a highlighted space, swipe across the board, or use Tab or the arrow keys to switch slots. Tap Place or press Enter to play.</p>
+        <p>Green marks your word. Pink marks extra words you form across it. Each new word scores separately. A dashed outline means the word is incomplete.</p>
         <div class="multipliers">
           <span><b class="double">2L</b>Double letter</span>
           <span><b class="triple">3L</b>Triple letter</span>
           <span><b class="word-bonus">2W</b>Double word</span>
         </div>
-        <p>Add the letter values for each new word. Bonuses apply once, when you cover the square.</p>
+        <p>Bonuses apply when you cover a square. Your bank refills after each play.</p>
+        <p>Each play adds 0.75% of the base scroll speed. After 20 seconds without a play, you lose 1 point, then 1 every 5 seconds until you play or reach zero.</p>
+        <p>Tap Pause or press Space to stop the clock, change speed or replace your bank.</p>
         <button class="key positive wide" id="done">Close</button>
       </section>
       <section id="pause-menu">
@@ -100,6 +104,10 @@
           <span>Words <strong id="pause-count"></strong></span>
           <span>Best <strong id="pause-best"></strong></span>
         </div>
+        <section id="last-play" hidden>
+          <h2>Last play</h2>
+          <div class="tally"></div>
+        </section>
         <fieldset>
           <legend>Base scroll speed</legend>
           <div class="speeds">

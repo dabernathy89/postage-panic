@@ -60,7 +60,7 @@ test("placements consume only new letters, refill the bank, and cannot be replay
   assert.equal(game.at(5,2).letter,"S");
   assert.equal(game.play(slot),false);
   assert.equal(game.score,6);
-  assert.equal(game.secondsPerRow(13),13 / 1.005);
+  assert.equal(game.secondsPerRow(13),13 / 1.0075);
 });
 
 test("the full run is required, and cross words are checked and scored", () => {
@@ -75,8 +75,12 @@ test("the full run is required, and cross words are checked and scored", () => {
   game.at(5,4).bonus = "3L";
   const slot = game.find("CAT").slots.find(s=>s.id==="3:4:0");
   assert.equal(slot.score,(3+1+3)*2 + (2+1)*2);
+  assert.deepEqual(slot.words, [
+    {word:"CAT", score:14, down:false, x:3, y:4},
+    {word:"DA", score:6, down:true, x:4, y:3}
+  ]);
   assert.ok(game.play(slot));
-  assert.equal(game.secondsPerRow(13),13 / 1.005);
+  assert.equal(game.secondsPerRow(13),13 / 1.0075);
   assert.equal(game.at(4,4).bonus,"");
   assert.equal(game.at(5,4).bonus,"");
   assert.equal(game.find("AT").slots.some(s=>s.id==="4:4:0"),false);
@@ -99,7 +103,7 @@ test("duplicates need enough bank tiles, and disconnected plays are rejected", (
 
 test("speed increases linearly from each base speed with no cap", () => {
   const game = new Game(lexicon);
-  for (const [count, multiplier] of [[0,1], [1,1.005], [10,1.05], [50,1.25], [100,1.5], [200,2], [500,3.5]]) {
+  for (const [count, multiplier] of [[0,1], [1,1.0075], [10,1.075], [50,1.375], [100,1.75], [200,2.5], [500,4.75]]) {
     game.count = count;
     for (const base of [22,13,7]) {
       assert.equal(game.secondsPerRow(base), base / multiplier);
@@ -116,7 +120,7 @@ test("only a successful placement changes speed and a new game resets it", () =>
   assert.equal(game.offset,.25);
   game.shuffle();
   game.redraw();
-  assert.equal(game.secondsPerRow(13),13 / 1.005);
+  assert.equal(game.secondsPerRow(13),13 / 1.0075);
   assert.equal(new Game(lexicon).secondsPerRow(13),13);
 });
 
@@ -155,4 +159,65 @@ test("shuffling changes order without consuming tiles or changing the score", ()
   assert.equal(game.rack.length,8);
   assert.ok(game.rack.filter(c=>"AEIOU".includes(c)).length >= 3);
   assert.equal(game.score,0);
+});
+
+test("a new prefix extending CAT scores SCAT and STAR once each", () => {
+  const game = new Game(lexicon);
+  const slot = game.find("STAR").slots[0];
+  assert.deepEqual(slot.words, [
+    {word:"STAR", score:4, down:true, x:1, y:2},
+    {word:"SCAT", score:6, down:false, x:1, y:2}
+  ]);
+  assert.equal(game.score,0);
+  assert.ok(game.play(slot));
+  assert.deepEqual(game.lastPlay.words,slot.words);
+  assert.equal(game.score,10);
+  assert.equal(game.count,1);
+  assert.equal(game.find("DOG").slots[0].words.length,1);
+});
+
+test("every crossing appears in the breakdown for the selected placement", () => {
+  const game = new Game(lexicon);
+  const slot = game.find("AERIE").slots.find(s => s.id === "3:1:0");
+  assert.deepEqual(slot.words, [
+    {word:"AERIE", score:5, down:false, x:3, y:1},
+    {word:"AA", score:2, down:true, x:3, y:1},
+    {word:"ET", score:2, down:true, x:4, y:1}
+  ]);
+  assert.ok(game.play(slot));
+  assert.equal(game.score,9);
+  assert.equal(game.count,1);
+});
+
+test("the penalty starts at 20 seconds, repeats every 5 and stops at zero", () => {
+  const game = new Game(lexicon);
+  assert.ok(game.play(game.find("STAR").slots[0]));
+  assert.equal(game.advance(19999,13).lost,0);
+  assert.equal(game.advance(1,13).lost,1);
+  assert.equal(game.score,9);
+  assert.equal(game.advance(4999,13).lost,0);
+  assert.equal(game.advance(1,13).lost,1);
+  assert.equal(game.advance(15000,13).lost,3);
+  assert.equal(game.score,5);
+  assert.equal(game.advance(90000,13).lost,5);
+  assert.equal(game.score,0);
+  assert.equal(game.advance(90000,13).lost,0);
+  assert.equal(game.count,1);
+  assert.equal(game.secondsPerRow(13),13/1.0075);
+});
+
+test("only playing another word restarts the full grace period", () => {
+  const game = new Game(lexicon);
+  assert.equal(game.advance(4000,13).lost,0);
+  assert.ok(game.play(game.find("STAR").slots[0]));
+  game.advance(19000,22);
+  assert.equal(game.play(null),false);
+  game.shuffle();
+  const slot = game.find("DOG").slots[0];
+  assert.equal(game.advance(1000,22).lost,1);
+  assert.ok(game.play(slot));
+  assert.equal(game.msUntilPenalty,20000);
+  game.advance(19999,7);
+  game.redraw();
+  assert.equal(game.advance(1,7).lost,1);
 });

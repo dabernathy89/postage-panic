@@ -111,7 +111,13 @@
   let index = 0;
   let manualSelection = false;
   const active = () => result.slots[index];
-  const selection = document.createElement("div");
+  const outlines = document.createElement("div");
+  const breakdown = $("#breakdown");
+  const idle = $("#idle");
+  const compactIdle = $("#compact-idle");
+  let highlightMs = 0;
+  let lossMs = 0;
+  let warnedSeconds = 0;
   const cells = new Map();
   const highlighted = new Map();
 
@@ -171,8 +177,71 @@
     } else if (c.letter) append(c.letter);
   }
 
+  function scoreDescription(slot) {
+    return slot.words.map(item =>
+      item.word + (item.down ? " down, " : " across, ") + item.score + " points"
+    ).join(". ") + ". Total " + slot.score + " points.";
+  }
+
+  function drawTally(container, slot) {
+    container.replaceChildren();
+    container.setAttribute("aria-label",scoreDescription(slot));
+    for (const item of slot.words) {
+      const entry = document.createElement("span");
+      const direction = document.createElement("i");
+      direction.className = item.down ? "down" : "across";
+      direction.setAttribute("aria-hidden","true");
+      entry.append(direction, item.word + " +" + item.score);
+      container.append(entry);
+    }
+    if (slot.words.length > 1) {
+      const total = document.createElement("strong");
+      total.textContent = "Total " + slot.score;
+      container.append(total);
+    }
+  }
+
+  // Draw in track coordinates so a crossing stays aligned even as a row exits.
+  function drawOutlines(slot, placed = false) {
+    outlines.replaceChildren();
+    outlines.className = placed ? "outlines placed" : "outlines";
+    const incomplete = !slot.words;
+    const start = slot.tiles[0];
+    const length = slot.tiles.length + Number(incomplete);
+    if (incomplete) {
+      const hint = game.at(start.x + (slot.down ? 0 : length-1), start.y + (slot.down ? length-1 : 0));
+      cells.get(hint).classList.add("continuation");
+    }
+    function outline(x, y, down, size, type) {
+      const line = document.createElement("div");
+      line.className = type;
+      line.style.left = 100 * x / WIDTH + "%";
+      line.style.top = 100 * (y - game.rows[0].y) / game.rows.length + "%";
+      line.style.width = 100 * (down ? 1 : size) / WIDTH + "%";
+      line.style.height = 100 * (down ? size : 1) / game.rows.length + "%";
+      outlines.append(line);
+    }
+    outline(start.x, start.y, slot.down, length, incomplete ? "selection unfinished" : "selection");
+    if (slot.words?.length > 1) {
+      for (const cross of slot.words.slice(1)) {
+        outline(cross.x, cross.y, cross.down, cross.word.length, "crossing");
+      }
+      drawTally(breakdown, slot);
+      // Pin the score to the edge farther from the word being played.
+      const middle = start.y + game.rowNumber + game.offset + (slot.down ? length / 2 : .5);
+      breakdown.classList.toggle("at-top", middle > game.height / 2);
+      breakdown.hidden = false;
+    }
+    track.append(outlines);
+  }
+
+  function clearOutlines() {
+    outlines.remove();
+    breakdown.hidden = true;
+  }
+
   function drawSlots() {
-    selection.remove();
+    clearOutlines();
     track.querySelector(".continuation")?.classList.remove("continuation");
     for (const c of highlighted.keys()) {
       const el = cells.get(c);
@@ -180,7 +249,10 @@
     }
     highlighted.clear();
     const current = active();
-    if (!current) return;
+    if (!current) {
+      if (highlightMs > 0) drawOutlines(game.lastPlay, true);
+      return;
+    }
     const incomplete = result.state !== "ready";
     result.slots.forEach((slot,i) => {
       for (const c of slot.tiles) {
@@ -204,18 +276,7 @@
         el.append(ghost);
       }
     }
-    const start = current.tiles[0];
-    const length = current.tiles.length + Number(incomplete);
-    if (incomplete) {
-      const hint = game.at(start.x + (current.down ? 0 : length-1),start.y + (current.down ? length-1 : 0));
-      cells.get(hint).classList.add("continuation");
-    }
-    selection.className = "selection" + (incomplete ? " unfinished" : "");
-    selection.style.left = 100 * start.x / WIDTH + "%";
-    selection.style.top = 100 * (start.y - game.rows[0].y) / game.rows.length + "%";
-    selection.style.width = 100 * (current.down ? 1 : length) / WIDTH + "%";
-    selection.style.height = 100 * (current.down ? length : 1) / game.rows.length + "%";
-    track.append(selection);
+    drawOutlines(current);
   }
 
   function fitEntry() {
@@ -244,7 +305,8 @@
     if (active()) {
       const {tiles,down} = active();
       $("#announce").textContent = "Slot "+(index+1)+" of "+slots.length+", "+(down ? "down" : "across")+
-        ", row "+(tiles[0].y-game.top+1)+", column "+(tiles[0].x+1);
+        ", row "+(tiles[0].y-game.top+1)+", column "+(tiles[0].x+1)+
+        (ready ? ". " + scoreDescription(active()) : "");
     }
     markRack();
     drawSlots();
@@ -268,6 +330,7 @@
   }
 
   function setWord(value) {
+    if (value) highlightMs = 0;
     word.value = value.toUpperCase().replace(/[^A-Z]/g, "").slice(0,word.maxLength);
     refresh();
   }
@@ -284,6 +347,45 @@
       save("best",best);
     }
     $("#best").textContent = best;
+    $(".stats").classList.toggle("large", best >= 1000);
+  }
+
+  function displayWarning(text) {
+    for (const timer of [idle, compactIdle]) {
+      timer.hidden = !text;
+      timer.textContent = text;
+      timer.classList.toggle("deducted", lossMs > 0);
+    }
+    $("#score").classList.toggle("deducted", lossMs > 0);
+  }
+
+  function updateWarning(dt, lost) {
+    if (lost) {
+      updateScore();
+      lossMs = 1250;
+      const message = "−" + lost + (lost === 1 ? " point" : " points");
+      displayWarning(message);
+      $("#announce").textContent = message + " for inactivity. Score " + game.score;
+      playSound([330,220]);
+      return;
+    }
+    if (lossMs > 0) {
+      lossMs = Math.max(0, lossMs - dt);
+      if (lossMs > 0) return;
+      warnedSeconds = -1;
+    }
+    const seconds = game.score > 0 && game.msUntilPenalty <= 5000
+      ? Math.ceil(game.msUntilPenalty / 1000) : 0;
+    if (warnedSeconds === seconds) return;
+    warnedSeconds = seconds;
+    displayWarning(seconds ? "−1 in " + seconds + "s" : "");
+    if (seconds === 5) $("#announce").textContent = "One point will be lost in five seconds.";
+  }
+
+  function clearWarning() {
+    lossMs = 0;
+    warnedSeconds = 0;
+    displayWarning("");
   }
 
   function place() {
@@ -296,6 +398,8 @@
       playSound([195,146]);
       return;
     }
+    clearWarning();
+    highlightMs = slot.words.length > 1 ? 3000 : 0;
     const center = slot.tiles[Math.floor((slot.tiles.length-1)/2)];
     const effect = $("#effect");
     effect.classList.remove("show");
@@ -309,13 +413,16 @@
     setWord("");
     for (const c of slot.tiles) cells.get(c).firstElementChild.classList.add("landed");
     updateScore();
-    $("#announce").textContent = slot.word+" placed for "+slot.score+" points";
+    $("#announce").textContent = scoreDescription(slot);
     playSound([523,659,784,1047],.05);
   }
 
   function reset() {
     const tall = matchMedia("(max-aspect-ratio: 3/5) and (min-height: 640px)").matches;
     game = new Game(lexicon, tall ? 13 : 10);
+    highlightMs = 0;
+    clearWarning();
+    $("#effect").classList.remove("show");
     word.maxLength = Math.max(game.height, WIDTH);
     main.style.setProperty("--rows",game.height);
     main.classList.toggle("tall",tall);
@@ -334,8 +441,16 @@
     const dt = last ? Math.min(now-last,250) : 0;
     last = now;
     if (!dialog.open && !document.hidden && dt > 0) {
-      const {moved,changed} = game.scroll(dt / 1000 / game.secondsPerRow(baseSeconds));
-      if (moved) drawBoard();
+      const {moved,changed,lost} = game.advance(dt, baseSeconds);
+      if (highlightMs > 0) {
+        highlightMs -= dt;
+        if (highlightMs <= 0) clearOutlines();
+      }
+      updateWarning(dt, lost);
+      if (moved) {
+        drawBoard();
+        if (highlightMs > 0) drawOutlines(game.lastPlay, true);
+      }
       if (changed && word.value) refresh(true);
       moveBoard();
     }
@@ -446,6 +561,8 @@
     $("#pause-count").textContent = game.count;
     $("#pause-score").textContent = game.score;
     $("#pause-best").textContent = best;
+    $("#last-play").hidden = !game.lastPlay;
+    if (game.lastPlay) drawTally($("#last-play .tally"), game.lastPlay);
     updateSpeedControls();
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;

@@ -128,6 +128,28 @@ header {
 .stat-icon { width: 5.9cqw; height: 5.9cqw; filter: drop-shadow(0 3px #160d37) }
 .label { display: block; font-size: max(1.125rem, 3.92cqw); letter-spacing: .08em; text-transform: uppercase; color: #d7ceff }
 .stat output { display: block; font-size: 6.95cqw; margin-top: .35cqw; min-width: 9cqw; color: #fff9ee; }
+.idle {
+  color: #ffb0be;
+  font-size: clamp(1.12rem,4.5cqw,1.8rem);
+  text-align: center;
+  text-shadow: 0 2px var(--ink);
+}
+#score.deducted, #idle.deducted { color: #ff829a }
+#compact-idle {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  background: #541d40;
+  border: 2px solid #ff829a;
+  color: #ffd8d3;
+  padding: .1em .5em;
+  font-size: clamp(1rem,4.8cqw,1.9rem);
+  pointer-events: none;
+}
+#compact-idle { display: none }
+#breakdown.at-top:not([hidden]) ~ #compact-idle { top: auto; bottom: 0 }
 nav { gap: 1.6cqw }
 .key {
   --face: #49417e;
@@ -354,7 +376,8 @@ nav .key svg { width: 50%; height: 50%; filter: drop-shadow(0 2px #211b52) }
   color: #133347;
 }
 .tile.preview.unfinished { filter: saturate(.55) }
-.selection {
+.outlines { position: absolute; inset: 0; pointer-events: none; z-index: 2 }
+.selection, .crossing {
   position: absolute;
   z-index: 2;
   pointer-events: none;
@@ -363,6 +386,59 @@ nav .key svg { width: 50%; height: 50%; filter: drop-shadow(0 2px #211b52) }
   border-radius: .7cqw;
 }
 .selection.unfinished { border-style: dashed; border-color: #c5fce7 }
+.crossing {
+  border-color: #ff9ed8;
+  box-shadow: 0 0 0 .32cqw #7b245d, 0 0 1.5cqw #ff67c9b0, inset 0 0 .8cqw #ec228880;
+}
+.placed .crossing { animation: score-cross .55s ease-out }
+@keyframes score-cross {
+  from { background: #ffafe2a1; border-color: white }
+  to { background: transparent }
+}
+.tally {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .2em .8em;
+  flex-wrap: wrap;
+  font-size: 1.32rem;
+  line-height: 1;
+}
+.tally span, .tally strong {
+  display: inline-flex;
+  gap: .32em;
+  align-items: center;
+  white-space: nowrap;
+}
+.tally span { color: #ffa8db }
+.tally span:first-child { color: var(--mint) }
+.tally strong { color: #fff4d8; font-weight: 400 }
+.tally i {
+  width: .58em;
+  height: .54em;
+  background: currentColor;
+  clip-path: polygon(0 36%, 56% 36%, 56% 0, 100% 50%, 56% 100%, 56% 64%, 0 64%);
+}
+.tally .down { transform: rotate(90deg) }
+#breakdown {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  width: max-content;
+  max-width: 98%;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 23%);
+  background: #14112ef7;
+  border: max(1px,.32cqw) solid #a190df;
+  border-radius: .85cqw;
+  box-shadow: 0 0 0 .4cqw var(--ink), 0 .8cqw 1.6cqw #0a082f80;
+  padding: .22em .58em;
+  font-size: clamp(1rem,4.6cqw,1.75rem);
+}
+#breakdown.at-top { bottom: auto; top: 0; transform: translate(-50%, -12%) }
+#last-play { margin-top: 18px; text-align: center }
+#last-play h2 { font-size: 1.3rem; color: #c6bdee; font-weight: 400; margin: 0 0 5px }
 #effect {
   position: absolute;
   font-size: 5.5cqw;
@@ -554,14 +630,23 @@ main.touch {
 .typing .touch #dismiss { display: inline-flex }
 .typing .touch #shuffle { display: none }
 @container (max-width: 360px) {
+  header:has(#idle:not([hidden])) .stat:last-child .stat-icon { display: none }
   .cell { font-size: 4.85cqw }
   .tile small { font-size: 3.55cqw; right: .72cqw }
   .tile:not(.rack) { font-size: 4.5cqw }
+}
+@container (max-width: 470px) {
+  #idle { font-size: max(1rem,4.9cqw); line-height: .95 }
+  .touch .stats.large .stat-icon { display: none }
+  .touch .stats.large output { font-size: 7.5cqw }
+  .tally { gap: .12em .5em }
+  #breakdown { font-size: clamp(1rem,5.4cqw,1.45rem) }
 }
 @container (max-width: 285px) {
   #track .tile { font-size: 5.25cqw; padding-bottom: .35cqw }
   #track .tile small { display: none }
   .ghost { font-size: 4.25cqw }
+  #breakdown { font-size: .93rem; padding-inline: .2em }
 }
 @container (min-width: 361px) and (max-width: 460px) {
   .cell { font-size: 4.6cqw }
@@ -610,6 +695,14 @@ legend { margin: auto; padding: 0 0 10px; font-size: 1.52rem }
 .speeds [aria-pressed="true"] { --face: #8d74d2; --bevel: #cdb6ff; --shade: #563e96; color: white }
 #pace { display: block; margin-top: 10px; text-align: center; color: #d7ceff }
 
+@media (max-height: 640px) {
+  .dialog-content:has(#pause-menu:not([hidden])) { padding: 22px }
+  #dialog-title { font-size: 2rem; margin-bottom: 10px }
+  #last-play { margin-top: 10px }
+  #last-play .tally { gap: .15em .45em; font-size: 1.14rem }
+  fieldset { margin: 12px 0 4px }
+  .dialog-content .wide { min-height: 46px; margin-top: 7px }
+}
 @media (min-aspect-ratio: 21/10) {
   .landscape { background-size: cover }
 }
@@ -652,6 +745,7 @@ legend { margin: auto; padding: 0 0 10px; font-size: 1.52rem }
     grid-template-rows: minmax(0, auto) var(--bar) var(--bar);
   }
   .typing header { display: none }
+  .typing #compact-idle:not([hidden]) { display: block }
   .typing .touch #board { width: min(100%, (100cqh - 2 * (var(--bar) + var(--gap)) - 2px) / var(--board-ratio)) }
   .typing .touch .tray { height: min(100%, 56cqw); align-self: center }
   .typing .touch #rack .tile { font-size: min(5.35cqw, 6.2cqh) }
@@ -677,6 +771,7 @@ legend { margin: auto; padding: 0 0 10px; font-size: 1.52rem }
     mask-image: none;
   }
   main > :not(.sr-only) { container-type: inline-size }
+  #breakdown, #breakdown.at-top { transform: translateX(-50%) }
   #board, .touch #board { grid-area: 1/1/5/2; width: 100%; align-self: center }
   header, .tray, .compose, .touch-actions { margin: 0; height: var(--bar) }
   nav .key { width: min(11cqw, var(--bar)) }
@@ -699,10 +794,11 @@ legend { margin: auto; padding: 0 0 10px; font-size: 1.52rem }
   .typing main.touch { grid-template-rows: repeat(3,auto); --bar: min(43px,28cqh); row-gap: 4cqh }
   .typing .touch #board { grid-row-end: 4 }
   .typing header { display: none }
+  .typing #compact-idle:not([hidden]) { display: block }
   .typing .touch #rack .tile { font-size: min(5cqw, 13cqh) }
   .typing .touch #rack .tile small { font-size: min(3.6cqw, 9cqh) }
 }
 @media (prefers-reduced-motion: reduce) {
   #stars, #effect { display: none }
-  .tile, .field { transition: none !important; animation: none !important }
+  .tile, .field, .placed .crossing { transition: none !important; animation: none !important }
 }
