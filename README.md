@@ -7,20 +7,22 @@ Type a complete word, including at least one letter on the board and one new let
 | Control | Action |
 | --- | --- |
 | Letter keys or a tap on a letter | Enter letters |
-| Tab or arrow keys | Switch slots |
+| Tab, arrow keys, or a horizontal swipe on the board | Switch slots |
 | Shift+Tab | Previous slot |
 | Enter or Place | Place the word |
 | Backspace | Remove a letter |
-| Escape | Clear the entry |
+| Escape or Clear | Clear the entry |
 | Space | Pause or resume |
 
 A dashed preview marks a partial word. A solid outline marks a playable word. Tap a highlighted empty square to select its slot. The bank refills after each word. The shuffle button rearranges it. The pause menu lets you replace it, adjust scrolling speed, or start a new game.
+
+On a phone, tap the tiles to enter a word without opening the keyboard. Tap the word field to type. The board and controls adjust to fit above the keyboard. The keyboard button hides it. Rotating the device preserves your current word, selected slot and score.
 
 Play continues until you start a new game or leave the page. The default speed is 13 seconds per row. Best score, sound, and speed preferences are stored in your browser when local storage is available.
 
 ## Development
 
-Run `node tests/game.test.cjs` for the rules and scrolling tests.
+Run `node tests/game.test.cjs` for the rules and scrolling tests. With Playwright Core and its Chromium browser installed, run `node tests/controls.cjs` to exercise desktop shortcuts, swipe gestures, rotation and simulated keyboard resizing.
 
 - `dist/engine.js` contains the scrolling board, word search, bank and scoring rules.
 - `dist/game.js` handles the controls, animation loop, graphics and audio.

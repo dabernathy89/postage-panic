@@ -16,21 +16,13 @@
   --lavender: #ded8ff;
   --mint: #78ffbf;
   --cut: 5px;
-  --corners: polygon(0 var(--cut), var(--cut) var(--cut), var(--cut) 0,
-    calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--cut), 100% var(--cut),
-    100% calc(100% - var(--cut)), calc(100% - var(--cut)) calc(100% - var(--cut)),
-    calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--cut)), 0 calc(100% - var(--cut)));
 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
 body {
   background: #141039;
   margin: 0;
-  min-height: 100vh;
-  min-height: 100svh;
-  display: grid;
-  place-items: center;
-  padding: max(10px,env(safe-area-inset-top)) 0 max(10px,env(safe-area-inset-bottom));
+  min-height: 100dvh;
   font: 1.25rem/1 Jersey, monospace;
   color: #fff9e5;
   user-select: none;
@@ -38,6 +30,18 @@ body {
   -webkit-tap-highlight-color: transparent;
   overflow-x: hidden;
 }
+.stage {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100dvh;
+  padding: max(8px,env(safe-area-inset-top)) env(safe-area-inset-right)
+           max(8px,env(safe-area-inset-bottom)) env(safe-area-inset-left);
+  container: screen / size;
+  display: grid;
+  place-items: center;
+  overflow: clip;
+}
+.stage.typing { padding-bottom: 5px }
 .landscape, #stars {
   position: fixed;
   inset: 0;
@@ -89,11 +93,13 @@ svg { width: 100%; height: 100%; display: block; overflow: visible }
 [data-icon] { display: inline-flex; align-items: center; justify-content: center; flex: none }
 .sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap }
 main {
-  width: min(94vw, 70svh, 748px);
+  width: min(94cqw, 71.3cqh, 748px);
   position: relative;
   container-type: inline-size;
   --rows: 10;
+  --board-ratio: calc(.049 + .951 * var(--rows) / 11);
 }
+main.tall { width: min(94cqw, 59.5cqh, 700px) }
 /* Keep the scores and the bank readable in front of the lake. */
 main::before {
   content: "";
@@ -104,7 +110,7 @@ main::before {
   background: linear-gradient(to right, transparent, #100c35b8 12%, #100c35b8 88%, transparent);
   mask-image: linear-gradient(transparent, #000b 6%, #0009 14%, #0000 40%, #0000 55%, #000d 77%, #000e 94%, transparent);
 }
-header, nav, .stats, .stat, .tray, .compose, .field, #cycle, .shortcuts, .shortcuts span, .mobile-actions {
+header, nav, .stats, .stat, .tray, .compose, .field, #cycle, .shortcuts, .shortcuts span, .touch-actions {
   display: flex;
   align-items: center;
 }
@@ -141,7 +147,10 @@ nav { gap: 1.6cqw }
   position: absolute;
   inset: 0;
   z-index: -2;
-  clip-path: var(--corners);
+  clip-path: polygon(0 var(--cut), var(--cut) var(--cut), var(--cut) 0,
+    calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--cut), 100% var(--cut),
+    100% calc(100% - var(--cut)), calc(100% - var(--cut)) calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--cut)), 0 calc(100% - var(--cut)));
   background: var(--edge, var(--ink));
 }
 .key::after {
@@ -167,14 +176,18 @@ nav .key svg { width: 50%; height: 50%; filter: drop-shadow(0 2px #211b52) }
   --bevel: #bcffcf;
 }
 @media (hover:hover) {
-  .key:hover, #rack .tile:hover, .mobile-actions button:hover { filter: brightness(1.13) drop-shadow(0 3px #0b082883) }
+  .key:hover, #rack .tile:hover, .touch-actions button:hover { filter: brightness(1.13) drop-shadow(0 3px #0b082883) }
   #rack .tile:hover { transform: translateY(-3px) }
   .cell[data-slot]:hover { box-shadow: inset 0 0 0 3px #c9ffe8 }
 }
 .key:active, #rack .tile:active { transform: translateY(3px); filter: brightness(.97) }
 #board {
   position: relative;
-  padding: 2.45cqw;
+  container-type: inline-size;
+  display: flow-root;
+  width: 100%;
+  margin-inline: auto;
+  touch-action: pan-y pinch-zoom;
   isolation: isolate;
   filter: drop-shadow(0 .68cqw #0c0929ac) drop-shadow(0 8px 16px #08093355);
 }
@@ -218,6 +231,7 @@ nav .key svg { width: 50%; height: 50%; filter: drop-shadow(0 2px #211b52) }
 }
 .scroll-mark.right { left: auto; right: .58cqw }
 #viewport {
+  margin: 2.45cqw;
   position: relative;
   overflow: hidden;
   background: #161434;
@@ -469,7 +483,90 @@ kbd {
   border-radius: .7cqw;
   padding: .15cqw 1.03cqw;
 }
-.mobile-actions { display: none }
+/* Touch controls stay in place when a slot appears or expires. */
+.touch-actions, .touch .shortcuts, #dismiss { display: none }
+main.touch {
+  display: grid;
+  grid-template-columns: 100%;
+  width: min(95cqw, 72cqh, 680px);
+  --bar: clamp(44px, 13cqw, 65px);
+  --gap: clamp(6px, 1.55cqh, 14px);
+  gap: var(--gap);
+}
+.touch header, .touch .tray, .touch .compose, .touch-actions {
+  height: var(--bar);
+  margin: 0;
+}
+.touch #board {
+  width: min(100%, (100cqh - 4 * (var(--bar) + var(--gap)) - 2px) / var(--board-ratio));
+}
+.touch .stats { gap: 4.2cqw }
+.touch .stat-icon { width: min(8cqw, 40px); height: min(8cqw, 40px) }
+.touch .label { font-size: clamp(1rem,5cqw,1.55rem) }
+.touch .stat output { font-size: clamp(1.6rem,8.6cqw,2.75rem); min-width: 10cqw }
+.touch nav { gap: 1.35cqw }
+.touch nav .key { width: clamp(42px,12cqw,60px) }
+.touch .key { --rim: 2px; --cut: 4px; --lift: 4px }
+.touch .key::after { --cut: 2px }
+.touch #rack { gap: .8cqw }
+.touch #rack .tile { font-size: min(5.35cqw, 29px) }
+.touch #rack .tile small { font-size: min(4.1cqw,20px); bottom: min(1.65cqw,9px) }
+.touch .field { gap: 1.15cqw; padding: 0 2.65cqw }
+.touch .field:has(#erase:not([hidden])) { padding-right: .75cqw }
+.touch .field label { width: 6.4cqw; margin-right: 1cqw }
+.touch input { letter-spacing: .025em; font-size: clamp(1.35rem,6cqw,2.1rem) }
+.touch input::placeholder { font-size: clamp(1.25rem,5.5cqw,1.85rem) }
+.touch #erase { width: clamp(40px,11.5cqw,50px); height: 100% }
+.touch #erase svg { width: 58%; height: 58% }
+.touch #status { font-size: clamp(1.1rem,5.2cqw,1.6rem) }
+.touch #place { width: 26cqw; font-size: clamp(1.38rem,6.3cqw,2rem) }
+.touch .touch-actions {
+  display: grid;
+  grid-template-columns: 21% minmax(0,1fr) 21%;
+  grid-template-rows: minmax(0,1fr);
+  gap: 1.6cqw;
+  align-items: stretch;
+  font-size: clamp(1.18rem,5.65cqw,1.8rem);
+}
+.touch #shuffle { aspect-ratio: auto }
+.touch #clear { font-size: clamp(1.12rem,5.9cqw,1.7rem) }
+.touch #shuffle svg, #dismiss svg { height: 52%; width: 55% }
+.touch #cycle {
+  justify-content: space-between;
+  background: #1c193ced;
+  border: 2px solid #151131;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 2px #6c60a3;
+  font-size: clamp(1rem,5cqw,1.6rem);
+  line-height: 1;
+}
+.touch #cycle button {
+  width: clamp(44px,13cqw,68px);
+  height: calc(100% + 4px);
+  color: #e3dcff;
+}
+.touch #cycle button svg { width: 29%; height: 38% }
+.touch #cycle button:not(:disabled):active { color: var(--mint); transform: translateY(2px) }
+.touch #cycle:has(:disabled) { color: #beb5dc }
+.touch #cycle button:disabled { flex-shrink: 1 }
+.touch button:disabled, .touch #cycle button:disabled { cursor: default; color: #938ab7 }
+.touch #clear:disabled { color: #c5bde4 }
+.typing .touch #dismiss { display: inline-flex }
+.typing .touch #shuffle { display: none }
+@container (max-width: 360px) {
+  .cell { font-size: 4.85cqw }
+  .tile small { font-size: 3.55cqw; right: .72cqw }
+  .tile:not(.rack) { font-size: 4.5cqw }
+}
+@container (max-width: 285px) {
+  #track .tile { font-size: 5.25cqw; padding-bottom: .35cqw }
+  #track .tile small { display: none }
+  .ghost { font-size: 4.25cqw }
+}
+@container (min-width: 361px) and (max-width: 460px) {
+  .cell { font-size: 4.6cqw }
+  .tile small { font-size: 3.4cqw }
+}
 
 /* Pause, rules and new-game confirmation */
 dialog {
@@ -519,36 +616,8 @@ legend { margin: auto; padding: 0 0 10px; font-size: 1.52rem }
   .landscape { background-size: auto, 130% 100% }
 }
 @media (max-width: 650px), (max-aspect-ratio: 4/5) {
-  main { width: min(94vw, 64svh); }
-  main.tall { width: min(94vw, 56svh) }
   .landscape { background-size: auto, cover; background-position: 51% center }
   main::before { inset: -3cqw -3vw }
-  header { height: 12cqw; margin-bottom: 3.5cqw }
-  .stats { gap: 5cqw }
-  .stat-icon { width: 7.6cqw; height: 7.6cqw }
-  .label { font-size: max(1rem,5cqw) }
-  .stat output { font-size: 8.6cqw; min-width: 10cqw }
-  nav { gap: 1.25cqw }
-  nav .key { width: 11.2cqw }
-  .key { --rim: 2px; --cut: 4px; --lift: 4px }
-  .key::after { --cut: 2px }
-  .tile small { font-size: 3.5cqw; right: .72cqw }
-  .cell { font-size: 4.85cqw }
-  .tray { margin: 3.2cqw 0; height: 11.6cqw; gap: 1cqw }
-  #shuffle { aspect-ratio: .85 }
-  #rack { gap: .63cqw }
-  #rack .tile { font-size: 4.88cqw }
-  #rack .tile small { font-size: 3.8cqw }
-  .compose { height: 12cqw }
-  .field { gap: .8cqw }
-  input { letter-spacing: .025em }
-  .field label { width: 6.2cqw; margin-right: 1.4cqw }
-  #cycle button, #erase { width: 7cqw; height: 10.4cqw }
-  #cycle button svg { width: 33% }
-  #erase svg { width: 70% }
-  #status { font-size: max(.94rem,4.35cqw) }
-  #place { font-size: 6.1cqw }
-  .shortcuts { gap: 4cqw; margin-top: 3cqw; font-size: max(.94rem,4.2cqw) }
   .dialog-content { padding: 25px 22px }
   .dialog-content p { font-size: 1.18rem }
   .multipliers { font-size: 1.06rem }
@@ -564,54 +633,73 @@ legend { margin: auto; padding: 0 0 10px; font-size: 1.52rem }
     content: "";
     position: absolute;
     inset: 0;
-    background: var(--lake) top left / auto 42% no-repeat;
+    background: var(--lake) top left / auto 32% no-repeat;
     mask-image: linear-gradient(#000 12%, transparent 33%);
   }
 }
-@media (pointer: coarse) {
-  .shortcuts { display: none }
-  .mobile-actions { display: flex; margin-top: 2cqw; height: 8cqw; justify-content: space-evenly }
-  .mobile-actions button { color: #e4dfff; font-size: max(1.12rem,4.55cqw); padding: 8px 12px; text-shadow: 0 2px #121031 }
+@media (min-aspect-ratio: 1/2) and (max-aspect-ratio: 3/5) {
+  .landscape::before { background: var(--lake) top center / auto 56% no-repeat }
 }
-@media (max-height: 550px) and (orientation: landscape) {
-  body { padding: 4px 0 }
-  main, main.tall {
-    width: min(94vw, 183svh);
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr auto auto 1fr;
-    gap: 4svh;
-    align-items: center;
-    container-type: normal;
-    font-size: 1rem;
+/* A native keyboard leaves a short, wide visible area. Keep the
+   word field and placement controls available above it. */
+@container screen (max-height: 565px) and (aspect-ratio < 1.35) {
+  .typing main.touch {
+    width: min(96cqw, 610px);
+    --bar: 44px;
+    --gap: 6px;
+    grid-template-columns: 1fr 26%;
+    grid-template-rows: minmax(0, auto) var(--bar) var(--bar);
   }
-  main.tall { width: min(94vw, 154svh) }
+  .typing header { display: none }
+  .typing .touch #board { width: min(100%, (100cqh - 2 * (var(--bar) + var(--gap)) - 2px) / var(--board-ratio)) }
+  .typing .touch .tray { height: min(100%, 56cqw); align-self: center }
+  .typing .touch #rack .tile { font-size: min(5.35cqw, 6.2cqh) }
+  .typing .touch #rack .tile small { font-size: min(4cqw, 4.6cqh) }
+  .typing .touch #rack { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(4, 1fr) }
+  .typing .touch .compose, .typing .touch-actions { grid-column: span 2 }
+}
+@container screen (max-height: 565px) and (aspect-ratio >= 1.35) {
+  main, main.tall, main.touch {
+    display: grid;
+    width: min(96cqw, 100cqh / var(--board-ratio) + 465px);
+    grid-template-columns: min(47%, 99cqh / var(--board-ratio)) 1fr;
+    grid-template-rows: repeat(4, auto);
+    column-gap: min(2.5cqw, 22px);
+    row-gap: clamp(8px,4cqh,22px);
+    align-items: center;
+    align-content: center;
+    --bar: clamp(44px, 13cqh, 60px);
+  }
   main::before {
     inset: -4svh -4vw;
     background: radial-gradient(ellipse at 70% 50%, #100d36c7 0%, transparent 70%);
     mask-image: none;
   }
-  #board { grid-area: 1/1/5/2; align-self: center }
-  main > * { container-type: inline-size }
-  #board { padding: min(1.12vw, 2.1svh) }
-  #viewport { width: 100% }
-  header { margin: 0; height: auto }
-  .stat-icon { width: 7cqw; height: 7cqw }
-  .stat output { font-size: 8.6cqw }
-  nav .key { width: 10.7cqw }
+  main > :not(.sr-only) { container-type: inline-size }
+  #board, .touch #board { grid-area: 1/1/5/2; width: 100%; align-self: center }
+  header, .tray, .compose, .touch-actions { margin: 0; height: var(--bar) }
+  nav .key { width: min(11cqw, var(--bar)) }
   .key { --rim: 2px; --cut: 4px; --lift: 4px }
   .key::after { --cut: 2px }
-  .tray, .compose { height: min(5.4vw,10svh); margin: 0; gap: 1vw }
+  .tray, .compose { gap: 1vw }
   #rack { gap: .6cqw }
   .field { gap: 1cqw; padding: 0 1.3vw }
   #place { width: 26%; gap: 1vw }
   #status { font-size: 4.4cqw }
   #shuffle { aspect-ratio: .9 }
-  .shortcuts, .mobile-actions { margin: 0 }
-  .shortcuts { gap: 1vw; font-size: .95rem }
-  .mobile-actions { height: 5vw }
-  .tile small { font-size: 3.35cqw }
+  .shortcuts { margin: 0; gap: 1vw; font-size: .95rem }
   #rack .tile small { font-size: 3.6cqw }
+  .touch #rack .tile { font-size: min(5.15cqw, 6.4cqh) }
+  .touch nav .key { width: clamp(38px,11cqw,54px) }
+  .touch .stats { gap: 3cqw }
+  .touch .label { font-size: clamp(.94rem,4.7cqw,1.55rem) }
+}
+@container screen (max-height: 255px) and (aspect-ratio >= 1.35) {
+  .typing main.touch { grid-template-rows: repeat(3,auto); --bar: min(43px,28cqh); row-gap: 4cqh }
+  .typing .touch #board { grid-row-end: 4 }
+  .typing header { display: none }
+  .typing .touch #rack .tile { font-size: min(5cqw, 13cqh) }
+  .typing .touch #rack .tile small { font-size: min(3.6cqw, 9cqh) }
 }
 @media (prefers-reduced-motion: reduce) {
   #stars, #effect { display: none }

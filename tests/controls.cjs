@@ -1,0 +1,129 @@
+const assert = require('node:assert/strict');
+const { chromium } = require("playwright-core");
+const { pathToFileURL } = require("node:url");
+const { resolve } = require("node:path");
+const url = process.argv[2] || pathToFileURL(resolve(__dirname, "../dist/index.html")).href;
+
+async function run() {
+  const browser = await chromium.launch({headless:true});
+  try {
+    const errors = [];
+    const desktop = await browser.newPage({viewport:{width:1280, height:720}});
+    desktop.on("pageerror", e => errors.push(e.message));
+    await desktop.goto(url);
+    await desktop.keyboard.type("rate");
+    const first = await desktop.getAttribute(".selection", "style");
+    await desktop.keyboard.press("Tab");
+    assert.notEqual(await desktop.getAttribute(".selection", "style"), first);
+    await desktop.keyboard.press("ArrowLeft");
+    assert.equal(await desktop.getAttribute(".selection", "style"), first);
+    const points = Number(await desktop.textContent("#status"));
+    await desktop.keyboard.press("Enter");
+    assert.equal(await desktop.textContent("#score"), String(points));
+    await desktop.close();
+    console.log("PASS desktop keyboard placement");
+
+    const p = await browser.newPage({viewport:{width:390, height:844}, isMobile:true, hasTouch:true, deviceScaleFactor:2.5});
+    p.on('pageerror', e => errors.push(e.message));
+    p.on('console', m => {if (m.type()==='error')errors.push(m.text())});
+    p.setDefaultTimeout(3000);
+    await p.goto(url);
+    await p.evaluate(() => document.fonts.ready);
+    // Headless Chromium has no soft keyboard, so simulate its visible height.
+    const keyboard = async height => p.evaluate(h => {
+      if (h) Object.defineProperty(visualViewport, 'height', {value:h, configurable:true});
+      else delete visualViewport.height;
+      visualViewport.dispatchEvent(new Event('resize'));
+    }, height);
+    const bounds = async() => p.evaluate(() => {
+      const elements = ['#board', '#rack', '.compose', '.touch-actions', '#clear', '#dismiss', '#cycle', '#next', '#place', '#word'];
+      return elements.filter(s => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        return r.top<-.5||r.left<-.5||r.right>window.innerWidth+.5||r.bottom>visualViewport.height+.5;
+      });
+    });
+    const word = () => p.inputValue('#word');
+    const slot = () => p.textContent('#position');
+    for (const l of 'RATE') await p.tap('#rack [data-letter="'+l+'"]');
+    assert.equal(await word(), 'RATE');
+    const initial = await slot();
+    const session = await p.context().newCDPSession(p);
+    const swipe = async dx => {
+      const {x, y, width, height} = await p.locator('#board').boundingBox();
+      const startX = x+width/2, midY = y+height/2;
+      const send = (type, x, y) => session.send('Input.dispatchTouchEvent', {type, touchPoints:type === 'touchEnd'? []:[{x, y}]});
+      await send('touchStart', startX, midY);
+      await send('touchMove', startX+dx/2, midY);
+      await send('touchMove', startX+dx, midY-2);
+      await send('touchEnd');
+      await p.waitForTimeout(80);
+    };
+    await swipe(-100);
+    assert.notEqual(await slot(), initial);
+    await swipe(100);
+    assert.equal(await slot(), initial);
+    assert.equal(await word(), 'RATE');
+    await p.tap('#next');
+    const chosen = await slot();
+    const predicted = await p.textContent('#status');
+    await p.setViewportSize({width:844, height:390});
+    await p.waitForTimeout(80);
+    assert.equal(await slot(), chosen);
+    assert.equal(await word(), 'RATE');
+    assert.deepEqual(await bounds(), []);
+    await p.tap('#place');
+    assert.equal(await p.textContent('#score'), String(+predicted));
+    await p.setViewportSize({width:390, height:844});
+    await p.waitForTimeout(80);
+    assert.equal(await p.textContent('#score'), String(+predicted));
+    console.log('PASS swiping either way, rotating mid-word, placing and retaining score');
+    await p.reload();
+    await p.tap('#word');
+    await keyboard(430);
+    await p.keyboard.type("star");
+    assert.equal(await p.isVisible('#dismiss'), true);
+    await p.tap('#next');
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'word');
+    await p.tap('#erase');
+    assert.equal(await word(), 'STA');
+    await p.tap('#rack [data-letter="R"]');
+    assert.equal(await word(), 'STAR');
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'word');
+    for (const h of [515, 420, 350, 320, 292]) {
+      await keyboard(h);
+      assert.deepEqual(await bounds(), [], 'height '+h);
+    }
+    await p.tap('#dismiss');
+    assert.notEqual(await p.evaluate(() => document.activeElement.id), 'word');
+    await keyboard(0);
+    assert.equal(await word(), 'STAR');
+    await p.tap('#word');
+    await keyboard(430);
+    await p.keyboard.press('Enter');
+    assert.equal(await word(), '');
+    assert.notEqual(await p.evaluate(() => document.activeElement.id), 'word');
+    await keyboard(0);
+    console.log('PASS simulated keyboard height changes, typing and tapping without losing focus, dismiss and Enter');
+    await p.setViewportSize({width:844, height:390});
+    await p.tap('#word');
+    for (const h of [274, 252, 200, 170, 155, 135]) {
+      await keyboard(h);
+      assert.deepEqual(await bounds(), [], 'height '+h);
+    }
+    await p.tap('#dismiss');
+    await keyboard(0);
+    await p.tap('#pause');
+    await p.tap('#restart');
+    await p.tap('#reset');
+    assert.equal(await p.textContent('#score'), '0');
+    assert.deepEqual(errors, []);
+    console.log('PASS landscape keyboard, pause and restart');
+  } finally {
+    await browser.close();
+  }
+}
+
+run().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -14,6 +14,7 @@
 <body>
   <div class="landscape" aria-hidden="true"></div>
   <div id="stars" aria-hidden="true"></div>
+  <div class="stage">
   <main aria-label="Scrolling word game">
     <header>
       <div class="stats">
@@ -67,12 +68,13 @@
       <span><kbd>Enter</kbd>Place</span>
       <span><kbd>Esc</kbd>Clear</span>
     </div>
-    <div class="mobile-actions">
-      <button id="clear">Clear word</button>
-      <button id="mobile-help">How to play</button>
+    <div class="touch-actions">
+      <button id="dismiss" class="key" aria-label="Hide keyboard" title="Hide keyboard" data-icon="dismiss"></button>
+      <button id="clear" class="key">Clear</button>
     </div>
     <div class="sr-only" id="announce" aria-live="polite"></div>
   </main>
+  </div>
 
   <dialog aria-labelledby="dialog-title">
     <div class="dialog-content">
@@ -81,8 +83,9 @@
       <section id="instructions" hidden>
         <p>Type a word or tap letters in your bank and on the board. Include the letters you reuse. For example, type CATS to add S to CAT.</p>
         <p>Play across or down. Use at least one board letter and one new tile. Every word you form must be in the word list.</p>
-        <p>A dashed outline marks a partial word. Switch slots with Tab, the arrow keys, or a tap. Press Enter or tap Place. Your bank refills after each word.</p>
-        <p>Letters enter at the top and leave at the bottom. Pause with Space to change the speed or replace your bank.</p>
+        <p>A dashed outline marks a partial word. Tap a highlighted space, swipe across the board, or use Tab or the arrow keys to switch slots.</p>
+        <p>Tap Place or press Enter to play. Your bank refills after each word.</p>
+        <p>Letters enter at the top and leave at the bottom. Tap Pause or press Space to change the speed or replace your bank.</p>
         <div class="multipliers">
           <span><b class="double">2L</b>Double letter</span>
           <span><b class="triple">3L</b>Triple letter</span>

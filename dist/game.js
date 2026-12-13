@@ -4,6 +4,10 @@
   const $ = selector => document.querySelector(selector);
   const main = $("main");
   const word = $("#word");
+  const stage = $(".stage");
+  const cycle = $("#cycle");
+  const shuffle = $("#shuffle");
+  const touchLayout = matchMedia("(pointer: coarse), (max-width: 650px)");
   const track = $("#track");
   const rack = $("#rack");
   const dialog = $("dialog");
@@ -14,6 +18,7 @@
     help: [12,14,"M2 0h8v2h2v5h-2v1H8v2H4V7h2V6h2V3H4v2H0V2h2zM4 11h4v3H4z"],
     sound: [18,16,"M0 5h3V4h2V2h2V0h2v16H7v-2H5v-2H3v-1H0zM11 5h2v6h-2zM14 2h2v2h-2zm2 2h2v8h-2zm-2 8h2v2h-2z"],
     muted: [19,16,"M0 5h3V4h2V2h2V0h2v16H7v-2H5v-2H3v-1H0zM11 4h2v2h-2zm6 0h2v2h-2zm-4 2h4v4h-4zm-2 4h2v2h-2zm6 0h2v2h-2z"],
+    dismiss: [22,21,"M0 0h22v14H0zM2 2v10h18V2zM4 4h2v2H4zm4 0h2v2H8zm4 0h2v2h-2zm4 0h2v2h-2zM6 8h10v2H6zM6 15h3v2h4v-2h3v2h-2v2h-2v2h-2v-2H8v-2H6z"],
     keyboard: [22,14,"M0 0h22v14H0zM2 2v10h18V2zM4 4h2v2H4zm4 0h2v2H8zm4 0h2v2h-2zm4 0h2v2h-2zM4 8h2v2H4zm4 0h6v2H8zm8 0h2v2h-2z"],
     enter: [16,14,"M13 0h3v10H6v2h2v2H4v-2H2v-2H0V7h2V5h2V3h4v2H6v2h7z"],
     shuffle: [22,20,"M0 3h6v2h2v3H5V6H0z M0 14h5v-2h2v-2h2V8h2V6h2V3h4V0h2v2h2v2h1v1h-1v2h-2v2h-2V6h-2v2h-2v2h-2v2H9v2H7v3H0z M12 12h3v2h2v-3h2v2h2v2h1v1h-1v2h-2v2h-2v-3h-4v-2h-1z"],
@@ -213,21 +218,29 @@
     track.append(selection);
   }
 
+  function fitEntry() {
+    word.style.fontSize = "";
+    if (word.value && word.scrollWidth > word.clientWidth) {
+      const scale = (word.clientWidth-4) / word.scrollWidth;
+      word.style.fontSize = Math.max(16,parseFloat(getComputedStyle(word).fontSize)*scale)+"px";
+    }
+  }
+
   function updateEntry() {
     const {state,slots} = result;
     const ready = state === "ready";
     const text = {empty:"",invalid:"Not in list",blocked:"No slots",prefix:"Partial word"};
     $("#status").textContent = ready ? "+"+active().score : text[state];
     $("#status").dataset.kind = state;
-    $("#cycle").hidden = slots.length <= 1;
-    $("#position").textContent = (index+1)+"/"+slots.length;
+    cycle.hidden = !touchLayout.matches && slots.length <= 1;
+    $("#next").disabled = $("#previous").disabled = slots.length <= 1;
+    $("#position").textContent = slots.length
+      ? (touchLayout.matches ? "Slot " : "") + (index+1) + "/" + slots.length
+      : (word.value ? "0 slots" : "Switch slot");
+    $("#clear").disabled = !word.value;
     $("#place").setAttribute("aria-disabled",String(!ready));
     $("#erase").hidden = !word.value;
-    word.style.fontSize = "";
-    if (word.value && word.scrollWidth > word.clientWidth) {
-      const scale = (word.clientWidth-4) / word.scrollWidth;
-      word.style.fontSize = Math.max(16,parseFloat(getComputedStyle(word).fontSize)*scale)+"px";
-    }
+    fitEntry();
     if (active()) {
       const {tiles,down} = active();
       $("#announce").textContent = "Slot "+(index+1)+" of "+slots.length+", "+(down ? "down" : "across")+
@@ -291,6 +304,7 @@
     effect.style.top = (2.45 + (center.y+game.rowNumber+game.offset+.2)*95.1/WIDTH)+"cqw";
     void effect.offsetWidth;
     effect.classList.add("show");
+    if (stage.classList.contains("typing")) word.blur();
     drawRack();
     setWord("");
     for (const c of slot.tiles) cells.get(c).firstElementChild.classList.add("landed");
@@ -300,7 +314,7 @@
   }
 
   function reset() {
-    const tall = matchMedia("(max-aspect-ratio: 3/5)").matches;
+    const tall = matchMedia("(max-aspect-ratio: 3/5) and (min-height: 640px)").matches;
     game = new Game(lexicon, tall ? 13 : 10);
     word.maxLength = Math.max(game.height, WIDTH);
     main.style.setProperty("--rows",game.height);
@@ -328,7 +342,44 @@
     requestAnimationFrame(tick);
   }
   document.addEventListener("visibilitychange", () => last = null);
+  // Keep the game state and the input node intact across rotations.
+  function arrangeControls() {
+    const touch = touchLayout.matches;
+    main.classList.toggle("touch",touch);
+    word.placeholder = touch ? "Tap tiles or type..." : "Type a word...";
+    if (touch) {
+      $(".touch-actions").prepend(shuffle);
+      $("#clear").before(cycle);
+    } else {
+      $(".tray").append(shuffle);
+      $("#erase").before(cycle);
+    }
+    updateEntry();
+  }
+
+  // The keyboard can shrink and pan the visible area independently of CSS vh.
+  // Let the browser handle pinch zoom without moving the board underneath it.
+  function sizeStage() {
+    const view = window.visualViewport;
+    if (view && Math.abs(view.scale - 1) > .02) return;
+    const height = Math.round(view?.height ?? window.innerHeight);
+    const keyboard = touchLayout.matches && (window.innerHeight - height > 90 ||
+      (document.activeElement === word && height < 510 && height <= window.screen.height * .75));
+    stage.classList.toggle("typing",keyboard);
+    stage.style.height = height + "px";
+    stage.style.top = (view?.offsetTop ?? 0) + "px";
+  }
+
   reset();
+  arrangeControls();
+  sizeStage();
+  touchLayout.addEventListener("change",arrangeControls);
+  window.addEventListener("resize",sizeStage);
+  window.visualViewport?.addEventListener("resize",sizeStage);
+  window.visualViewport?.addEventListener("scroll",sizeStage);
+  word.addEventListener("focus",sizeStage);
+  word.addEventListener("blur",sizeStage);
+  new ResizeObserver(fitEntry).observe(word);
   requestAnimationFrame(tick);
 
   word.addEventListener("input", () => {
@@ -346,6 +397,35 @@
   $("#previous").onclick = () => choose(index-1);
   $("#next").onclick = () => choose(index+1);
   $("#clear").onclick = () => setWord("");
+  $("#dismiss").onclick = () => word.blur();
+
+  // Keep the keyboard open while choosing a placement or correcting input.
+  main.addEventListener("mousedown", event => {
+    if (document.activeElement === word && event.target.closest(".touch-actions, #erase, #board, #rack, #place")) {
+      event.preventDefault();
+    }
+  });
+
+  let swipe;
+  const board = $("#board");
+  board.addEventListener("pointerdown", e => {
+    swipe = null;
+    if (e.pointerType === "mouse" || !e.isPrimary || result.slots.length < 2) return;
+    swipe = {x:e.clientX, y:e.clientY, id:e.pointerId};
+  });
+  board.addEventListener("pointercancel", () => swipe = null);
+  board.addEventListener("pointerup", e => {
+    if (!swipe || swipe.id !== e.pointerId) return;
+    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+    if (Math.abs(dx) > Math.max(30, Math.abs(dy)*1.5)) {
+      swipe.consumed = true;
+      choose(index + (dx < 0 ? 1 : -1));
+    }
+  });
+  board.addEventListener("click", e => {
+    if (swipe?.consumed) e.stopPropagation();
+    swipe = null;
+  },true);
   $("#erase").onclick = () => setWord(word.value.slice(0,-1));
   $("#shuffle").onclick = () => {
     game.shuffle();
@@ -370,7 +450,7 @@
     dialog.close();
     last = null;
   }
-  $("#help").onclick = $("#mobile-help").onclick = () => show("instructions");
+  $("#help").onclick = () => show("instructions");
   $("#pause").onclick = $("#cancel").onclick = () => show("pause-menu");
   $("#done").onclick = $("#resume").onclick = $(".close").onclick = close;
   $("#exchange").onclick = () => {
