@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, "../dist/assets/words.js"), 
 const lexicon = new Dictionary(source.split('"')[1]);
 
 function emptyBoard(words) {
-  const game = new Game(new Dictionary(words));
+  const game = new Game(words ? new Dictionary(words) : lexicon);
   for (const row of game.rows) {
     for (const c of row.cells) { c.letter = ""; c.bonus = ""; }
   }
@@ -48,6 +48,22 @@ test("only completable prefixes are highlighted and cannot be placed", () => {
   assert.equal(game.count,0);
 });
 
+test("B before OWL previews the full word, then BOWL scores nine and consumes only B", () => {
+  const game = emptyBoard();
+  game.rack = [..."OFZYBINT"];
+  [..."OWL"].forEach((letter,i) => game.at(4+i,5).letter = letter);
+  const preview = game.find("B");
+  assert.equal(preview.state, "prefix");
+  const hint = preview.slots.find(s => s.id === "3:5:0");
+  assert.equal(hint.boardWord, "BOWL");
+  assert.equal(game.play(hint),false);
+  const slot = game.find("BOWL").slots.find(s => s.id === hint.id);
+  assert.equal(slot.added, "B");
+  assert.ok(game.play(slot));
+  assert.equal(game.score,9);
+  assert.equal(game.rack.slice(0,7).join(""),"OFZYINT");
+});
+
 test("placements consume only new letters, refill the bank, and cannot be replayed", () => {
   const game = new Game(lexicon);
   const slot = game.find("CATS").slots.find(s=>s.added==="S");
@@ -60,7 +76,7 @@ test("placements consume only new letters, refill the bank, and cannot be replay
   assert.equal(game.at(5,2).letter,"S");
   assert.equal(game.play(slot),false);
   assert.equal(game.score,6);
-  assert.equal(game.secondsPerRow(13),13 / 1.0075);
+  assert.equal(game.secondsPerRow(13),13);
 });
 
 test("the full run is required, and cross words are checked and scored", () => {
@@ -80,7 +96,7 @@ test("the full run is required, and cross words are checked and scored", () => {
     {word:"DA", score:6, down:true, x:4, y:3}
   ]);
   assert.ok(game.play(slot));
-  assert.equal(game.secondsPerRow(13),13 / 1.0075);
+  assert.equal(game.secondsPerRow(13),13);
   assert.equal(game.at(4,4).bonus,"");
   assert.equal(game.at(5,4).bonus,"");
   assert.equal(game.find("AT").slots.some(s=>s.id==="4:4:0"),false);
@@ -101,23 +117,33 @@ test("duplicates need enough bank tiles, and disconnected plays are rejected", (
   assert.equal(tileIndices(game.rack,"EEE"),null);
 });
 
-test("speed increases linearly from each base speed with no cap", () => {
+test("each timer expiration adds the same fraction of the selected base speed", () => {
   const game = new Game(lexicon);
-  for (const [count, multiplier] of [[0,1], [1,1.0075], [10,1.075], [50,1.375], [100,1.75], [200,2.5], [500,4.75]]) {
-    game.count = count;
+  assert.ok(game.play(game.find("STAR").slots[0]));
+  for (const [expirations, multiplier] of [[0,1], [1,1.0075], [10,1.075], [50,1.375], [100,1.75], [200,2.5], [500,4.75]]) {
+    game.advance((expirations - game.speedUps) * 20000, 13);
+    assert.equal(game.speedUps, expirations);
     for (const base of [22,13,7]) {
       assert.equal(game.secondsPerRow(base), base / multiplier);
     }
   }
+  assert.equal(game.count,1);
+  assert.equal(game.score,10);
 });
 
-test("only a successful placement changes speed and a new game resets it", () => {
+test("a play retains the current speed and a new game resets it", () => {
   const game = new Game(lexicon);
   game.scroll(.25);
   assert.equal(game.play(game.find("ST").slots[0]),false);
   assert.equal(game.secondsPerRow(13),13);
   assert.ok(game.play(game.find("STAR").slots[0]));
   assert.equal(game.offset,.25);
+  assert.equal(game.secondsPerRow(13),13);
+  game.advance(21000,22);
+  assert.equal(game.secondsPerRow(13),13 / 1.0075);
+  assert.ok(game.play(game.find("DOG").slots[0]));
+  assert.equal(game.msUntilSpeedUp,20000);
+  assert.equal(game.count,2);
   game.shuffle();
   game.redraw();
   assert.equal(game.secondsPerRow(13),13 / 1.0075);
@@ -189,41 +215,42 @@ test("every crossing appears in the breakdown for the selected placement", () =>
   assert.equal(game.count,1);
 });
 
-test("each 20-second cycle costs one point until the score reaches zero", () => {
+test("the timer starts on the first play and speeds up the board without reducing the score", () => {
   const game = new Game(lexicon);
-  assert.equal(game.msUntilPenalty,0);
+  assert.equal(game.msUntilSpeedUp,0);
+  assert.equal(game.advance(25000,22).spedUp,false);
+  assert.equal(game.secondsPerRow(22),22);
   assert.ok(game.play(game.find("STAR").slots[0]));
-  assert.equal(game.msUntilPenalty,20000);
-  assert.equal(game.advance(19999,13).lost,0);
-  assert.equal(game.msUntilPenalty,1);
-  assert.equal(game.advance(1,13).lost,1);
-  assert.equal(game.score,9);
-  assert.equal(game.msUntilPenalty,20000);
-  assert.equal(game.advance(19999,13).lost,0);
-  assert.equal(game.advance(1,13).lost,1);
-  assert.equal(game.advance(60125,13).lost,3);
-  assert.equal(game.msUntilPenalty,19875);
-  assert.equal(game.score,5);
-  assert.equal(game.advance(120000,13).lost,5);
-  assert.equal(game.score,0);
-  assert.equal(game.msUntilPenalty,0);
-  assert.equal(game.advance(90000,13).lost,0);
-  assert.equal(game.count,1);
+  assert.equal(game.msUntilSpeedUp,20000);
+  assert.equal(game.advance(19999,13).spedUp,false);
+  assert.equal(game.msUntilSpeedUp,1);
+  assert.equal(game.advance(1,13).spedUp,true);
+  assert.equal(game.msUntilSpeedUp,20000);
   assert.equal(game.secondsPerRow(13),13/1.0075);
+  assert.equal(game.advance(60125,13).spedUp,true);
+  assert.equal(game.msUntilSpeedUp,19875);
+  assert.equal(game.speedUps,4);
+  assert.equal(game.secondsPerRow(13),13/1.03);
+  assert.equal(game.score,10);
+  assert.equal(game.count,1);
+  const expected = 25/22 + (20*(1 + 1.0075 + 1.015 + 1.0225) + .125*1.03)/13;
+  assert.ok(Math.abs(game.rowNumber + game.offset - expected) < 1e-9);
 });
 
 test("a valid play refills a partly drained timer, shuffling and invalid plays do not", () => {
   const game = new Game(lexicon);
-  assert.equal(game.advance(4000,13).lost,0);
+  assert.equal(game.advance(4000,13).spedUp,false);
   assert.ok(game.play(game.find("STAR").slots[0]));
   game.advance(19000,22);
   assert.equal(game.play(null),false);
   game.shuffle();
   const slot = game.find("DOG").slots[0];
-  assert.equal(game.msUntilPenalty,1000);
+  assert.equal(game.msUntilSpeedUp,1000);
   assert.ok(game.play(slot));
-  assert.equal(game.msUntilPenalty,20000);
+  assert.equal(game.msUntilSpeedUp,20000);
+  assert.equal(game.secondsPerRow(7),7);
   game.advance(19999,7);
   game.redraw();
-  assert.equal(game.advance(1,7).lost,1);
+  assert.equal(game.advance(1,7).spedUp,true);
+  assert.equal(game.secondsPerRow(7),7/1.0075);
 });

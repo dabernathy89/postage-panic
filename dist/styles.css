@@ -129,7 +129,6 @@ header {
 .stat-icon { width: 5.9cqw; height: 5.9cqw; filter: drop-shadow(0 3px #160d37) }
 .label { display: block; font-size: max(1.125rem, 3.92cqw); letter-spacing: .08em; text-transform: uppercase; color: #d7ceff }
 .stat output { display: block; font-size: 6.95cqw; margin-top: .35cqw; min-width: 9cqw; color: #fff9ee; }
-#score.deducted { color: #ff829a }
 nav { gap: 1.6cqw }
 .key {
   --face: #49417e;
@@ -266,14 +265,15 @@ nav .key svg { width: 50%; height: 50%; filter: drop-shadow(0 2px #211b52) }
   inset: 0;
   background: linear-gradient(to right, transparent calc(100% - max(1px, .33cqw)), #100d2d70 0) 0 0 / 5% 100%;
 }
-#deduction {
+#speed-notice {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
   z-index: 4;
-  background: #541d40;
-  border: max(1px,.32cqw) solid #ff829a;
-  color: #ffd8d3;
+  background: #2a1c3e;
+  border: max(1px,.32cqw) solid #ffcb58;
+  color: #ffe09c;
+  white-space: nowrap;
   padding: 0 .5em;
   font-size: clamp(1rem,4.4cqw,1.85rem);
   line-height: 1;

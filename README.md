@@ -14,7 +14,7 @@ Type a complete word, including at least one letter on the board and one new let
 | Escape or Clear | Clear the entry |
 | Space | Pause or resume |
 
-A dashed preview marks a partial word. A solid outline marks a playable word. Tap a highlighted empty square to select its slot. The bank refills after each word. The shuffle button rearranges it. The pause menu lets you replace it, adjust scrolling speed, or start a new game.
+A dashed preview marks a partial word. If the letters ahead complete a word, the preview includes those letters. For example, typing B in front of OWL shows “Type BOWL”. Enter BOWL to score all four letters using just the B from your bank. A solid outline marks a playable word. Tap a highlighted empty square to select its slot. The bank refills after each word. The shuffle button rearranges it. The pause menu lets you replace it, adjust scrolling speed, or start a new game.
 
 On a phone, tap the tiles to enter a word without opening the keyboard. Tap the word field to type. The board and controls adjust to fit above the keyboard. Enter and Place clear the field after a successful play and keep the keyboard open for the next word. Tap the keyboard button to hide it. Rotating the device preserves your current word, selected slot and score.
 
@@ -22,9 +22,9 @@ On a phone, tap the tiles to enter a word without opening the keyboard. Tap the 
 
 The green outline shows the main word. Pink outlines mark additional words formed by the new tiles. A breakdown appears before and after a multiword play. You can review the last play in the pause menu. On the opening board, placing STAR down to extend CAT into SCAT scores 4 plus 6 for a total of 10. An unchanged word earns no extra points.
 
-Each successful placement fills the timer bar above the grid. It drains over 20 seconds of active play, turning amber at 10 seconds and red at 5. Each time the bar empties, you lose 1 point and the bar refills for another 20 seconds. At zero points the bar stays empty until you score again. Pausing, opening help or switching away from the tab freezes the clock. Your best score stays intact.
+Your first word starts the timer above the grid. The bar drains over 20 seconds of active play, turning amber at 10 seconds and red at 5. Each successful placement refills it at the current scroll speed. Pausing, opening help or switching away from the tab freezes the clock.
 
-Each successful placement adds 0.75% of the base scrolling speed, even when it forms several words. The time per row is `base seconds / (1 + 0.0075 × placements)`. Normal starts at 13 seconds per row and takes 5.2 seconds per row after 200 placements. Speed increases have no cap.
+Whenever the bar empties, the board speeds up by 0.75% of the base speed and the bar refills. Your score stays intact. The time per row is `base seconds / (1 + 0.0075 × timer expirations)`. Normal starts at 13 seconds per row and takes 12.09 seconds per row after 10 expirations. Speed increases have no cap.
 
 The pause menu shows the current time per row. Switching between Slow, Normal and Fast keeps the accumulated increase. A new game starts at the selected base speed. Best score, sound, and base speed preferences are stored in your browser when local storage is available.
 

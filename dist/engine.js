@@ -2,8 +2,8 @@
 
 const WordGame = (() => {
   const WIDTH = 11;
-  const SPEED_GAIN_PER_WORD = 0.0075;
-  const PENALTY_MS = 20000;
+  const SPEED_GAIN = 0.0075;
+  const TIMER_MS = 20000;
   const POINTS = [1,3,3,2,1,4,2,4,1,8,5,1,3,1,1,3,10,1,1,1,1,4,4,8,4,10];
   const BANK = "RASDETIG".split("");
   const VOWELS = "AAEEEEEIIOOU";
@@ -47,7 +47,8 @@ const WordGame = (() => {
       this.score = 0;
       this.count = 0;
       this.lastPlay = null;
-      this.msUntilPenalty = 0;
+      this.speedUps = 0;
+      this.msUntilSpeedUp = 0;
       this.rack = BANK.slice();
       this.offset = 0;
       this.rows = Array.from({length: height + 1}, (_, i) => makeRow(i - 1));
@@ -76,24 +77,27 @@ const WordGame = (() => {
     get top() { return -this.rowNumber - Number(this.offset >= 0.82); }
     get bottom() { return this.height - 1 - this.rowNumber - Number(this.offset > 0.18); }
 
-    // Each placement adds a fixed fraction of the original speed.
+    // Only timer expirations increase the scroll speed.
     secondsPerRow(baseSeconds) {
-      return baseSeconds / (1 + this.count * SPEED_GAIN_PER_WORD);
+      return baseSeconds / (1 + this.speedUps * SPEED_GAIN);
     }
 
-    // Only active play advances the penalty clock. A pause freezes both clocks.
     advance(ms, baseSeconds) {
-      let lost = 0;
-      if (this.score > 0) {
-        this.msUntilPenalty -= ms;
-        if (this.msUntilPenalty <= 0) {
-          const due = 1 + Math.floor(-this.msUntilPenalty / PENALTY_MS);
-          lost = Math.min(this.score, due);
-          this.score -= lost;
-          this.msUntilPenalty = this.score ? this.msUntilPenalty + due * PENALTY_MS : 0;
+      const previousSpeedUps = this.speedUps;
+      let rows = 0;
+      // The first word starts the timer. Split elapsed time at each expiration
+      // so the new speed applies only to the time after the bar emptied.
+      if (this.msUntilSpeedUp > 0) {
+        while (ms >= this.msUntilSpeedUp) {
+          rows += this.msUntilSpeedUp / 1000 / this.secondsPerRow(baseSeconds);
+          ms -= this.msUntilSpeedUp;
+          this.speedUps++;
+          this.msUntilSpeedUp = TIMER_MS;
         }
+        this.msUntilSpeedUp -= ms;
       }
-      return {...this.scroll(ms / 1000 / this.secondsPerRow(baseSeconds)), lost};
+      rows += ms / 1000 / this.secondsPerRow(baseSeconds);
+      return {...this.scroll(rows), spedUp: this.speedUps > previousSpeedUps};
     }
 
     scroll(rows) {
@@ -262,12 +266,23 @@ const WordGame = (() => {
         slots.sort((a,b) => b.shared-a.shared || b.score-a.score);
         return {slots, state:"ready"};
       }
-      // Prefer previews already touching the board to avoid covering it
-      // with distant possibilities on the first keystroke.
-      partials.sort((a,b) => b.slot.shared-a.slot.shared);
+      // An entry like B before OWL still needs the full word. Show that
+      // completion only if the board already supplies the entire suffix.
+      for (const {slot,nx,ny,dx,dy} of partials) {
+        if (!slot.added) continue;
+        let suffix = "";
+        for (let x = nx, y = ny; this.at(x,y)?.letter; x += dx, y += dy) {
+          if (y > this.bottom) { suffix = ""; break; }
+          suffix += this.at(x,y).letter;
+        }
+        if (suffix && this.lexicon.words.has(word + suffix)) slot.boardWord = word + suffix;
+      }
+      // Prefer visible completions and connected previews over distant slots.
+      partials.sort((a,b) => Number(!!b.slot.boardWord) - Number(!!a.slot.boardWord) ||
+        b.slot.shared - a.slot.shared);
       for (const {slot,nx,ny,dx,dy,remaining,connected} of partials) {
-        if (!connected && slots.length >= 4) break;
-        if (this.completion(nx,ny,dx,dy,word,remaining,connected,!!slot.added)) slots.push(slot);
+        if (!connected && !slot.boardWord && slots.length >= 4) break;
+        if (slot.boardWord || this.completion(nx,ny,dx,dy,word,remaining,connected,!!slot.added)) slots.push(slot);
         if (slots.length === 12) break;
       }
       return {slots, state:slots.length ? "prefix" : "blocked"};
@@ -288,12 +303,12 @@ const WordGame = (() => {
       this.score += current.score;
       this.count++;
       this.lastPlay = current;
-      this.msUntilPenalty = PENALTY_MS;
+      this.msUntilSpeedUp = TIMER_MS;
       this.refill();
       return true;
     }
   }
 
-  return {Game, Dictionary, WIDTH, PENALTY_MS, scoreOf, tileIndices};
+  return {Game, Dictionary, WIDTH, TIMER_MS, SPEED_GAIN, scoreOf, tileIndices};
 })();
 if (typeof module === "object") module.exports = WordGame;

@@ -36,11 +36,11 @@
     <section id="board" aria-label="Scrolling letter grid">
       <div class="frame"></div>
       <div class="screws" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div id="timer" role="progressbar" aria-label="Time until you lose one point" aria-valuemin="0"
-           title="Place a word to refill the bar. You lose 1 point when it empties.">
+      <div id="timer" role="progressbar" aria-label="Time until the board speeds up" aria-valuemin="0"
+           title="Place a word to refill the bar. The board speeds up when it empties.">
         <span data-icon="hourglass"></span>
         <div class="timer-track"><div id="timer-fill"></div></div>
-        <span id="deduction" aria-hidden="true" hidden></span>
+        <span id="speed-notice" aria-hidden="true" hidden></span>
       </div>
       <div id="viewport">
         <div id="track"></div>
@@ -98,8 +98,7 @@
           <span><b class="word-bonus">2W</b>Double word</span>
         </div>
         <p>Bonuses apply when you cover a square. Your bank refills after each play.</p>
-        <p>Placing a word fills the bar above the grid. It drains over 20 seconds. When it empties, you lose 1 point and the bar refills. The timer stops at zero points.</p>
-        <p>Each play adds 0.75% of the base scroll speed.</p>
+        <p>Your first word starts the 20-second timer. Each word refills the bar at the current speed. Each time the bar empties, the board speeds up by 0.75% of the base speed and the bar refills.</p>
         <p>Tap Pause or press Space to stop the clock, change speed or replace your bank.</p>
         <button class="key positive wide" id="done">Close</button>
       </section>

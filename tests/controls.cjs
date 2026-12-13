@@ -17,7 +17,10 @@ async function run() {
       el.getBoundingClientRect().width / el.parentElement.getBoundingClientRect().width);
     await desktop.clock.runFor(32);
     assert.equal(await meter(), 0);
-    await desktop.keyboard.type("star");
+    await desktop.keyboard.type("s");
+    assert.equal(await desktop.textContent("#status"), "Type SCAT");
+    assert.equal(await desktop.getAttribute("#place","aria-disabled"), "true");
+    await desktop.keyboard.type("tar");
     assert.equal(await desktop.textContent("#status"), "+10");
     assert.deepEqual(await desktop.locator("#breakdown span").allTextContents(), ["STAR +4","SCAT +6"]);
     assert.equal(await desktop.locator(".crossing").count(), 1);
@@ -36,6 +39,7 @@ async function run() {
     await desktop.clock.runFor(10000);
     assert.equal(await meter(), .5);
     await desktop.keyboard.press("Space");
+    assert.equal(await desktop.textContent("#pace"), "13.00 seconds per row");
     await desktop.clock.runFor(12000);
     assert.equal(await meter(), .5);
     await desktop.keyboard.press("Space");
@@ -44,11 +48,12 @@ async function run() {
     assert.equal(await desktop.textContent("#score"), String(points));
     await desktop.clock.runFor(4000);
     assert.equal(await meter(), 1);
-    assert.equal(await desktop.textContent("#score"), String(points - 1));
-    assert.equal(await desktop.textContent("#deduction"), "−1 point");
+    assert.equal(await desktop.textContent("#score"), String(points));
+    assert.equal(await desktop.textContent("#speed-notice"), "Scroll speed +0.75%");
+    assert.equal(await desktop.isVisible("#speed-notice"), true);
     await desktop.clock.runFor(5008);
-    assert.equal(await desktop.textContent("#score"), String(points - 1));
-    assert.equal(await desktop.isVisible("#deduction"), false);
+    assert.equal(await desktop.textContent("#score"), String(points));
+    assert.equal(await desktop.isVisible("#speed-notice"), false);
     await desktop.keyboard.press("Space");
     assert.deepEqual(await desktop.locator("#last-play span").allTextContents(), ["STAR +4","SCAT +6"]);
     assert.equal(await desktop.textContent("#last-play strong"), "Total 10");
@@ -62,7 +67,7 @@ async function run() {
     assert.equal(await desktop.textContent("#pace"), "7.00 seconds per row");
     assert.equal(await desktop.isVisible("#last-play"), false);
     await desktop.close();
-    console.log("PASS desktop keyboard placement, timer, pause and point deduction");
+    console.log("PASS desktop word hint, placement, timer, pause and speed increase");
 
     const p = await browser.newPage({viewport:{width:390, height:844}, isMobile:true, hasTouch:true, deviceScaleFactor:2.5});
     p.on('pageerror', e => errors.push(e.message));
@@ -117,7 +122,7 @@ async function run() {
     assert.notEqual(await p.evaluate(() => document.activeElement.id), 'word');
     assert.equal(await p.getAttribute('#timer','data-phase'), 'full');
     await p.tap('#pause');
-    assert.equal(await p.textContent('#pace'), '12.90 seconds per row');
+    assert.equal(await p.textContent('#pace'), '13.00 seconds per row');
     await p.tap('#resume');
     await p.setViewportSize({width:390, height:844});
     await p.waitForTimeout(80);
