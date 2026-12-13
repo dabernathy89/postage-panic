@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#14103b">
-  <title>Scrolling Word Game</title>
-  <link rel="icon" href="assets/tile.svg">
+  <meta name="theme-color" content="#202b2d">
+  <title>Postage Panic</title>
+  <link rel="icon" href="assets/factory/parcel.png">
   <link rel="stylesheet" href="styles.css">
   <script defer src="assets/words.js"></script>
   <script defer src="engine.js"></script>
+  <script defer src="factory.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
-  <div class="landscape" aria-hidden="true"></div>
-  <div id="stars" aria-hidden="true"></div>
+  <canvas id="factory" aria-hidden="true"></canvas>
   <div class="stage">
-  <main aria-label="Scrolling word game">
+  <main aria-label="Postage Panic">
     <header>
       <div class="stats">
         <div class="stat">
@@ -27,17 +27,18 @@
           <div><span class="label">Best</span><output id="best">0</output></div>
         </div>
       </div>
+      <h1>Postage Panic</h1>
       <nav aria-label="Game controls">
         <button class="key" id="help" aria-label="How to play" title="How to play" data-icon="help"></button>
         <button class="key" id="sound" aria-label="Mute sound" title="Mute sound" data-icon="sound"></button>
         <button class="key" id="pause" aria-label="Pause" title="Pause (Space)" data-icon="pause"></button>
       </nav>
     </header>
-    <section id="board" aria-label="Scrolling letter grid">
+    <section id="board" aria-label="Conveyor belt with letter packages">
       <div class="frame"></div>
       <div class="screws" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div id="timer" role="progressbar" aria-label="Time until the board speeds up" aria-valuemin="0"
-           title="Place a word to refill the bar. The board speeds up when it empties.">
+      <div id="timer" role="progressbar" aria-label="Time until the belt speeds up" aria-valuemin="0"
+           title="Place a word to refill the bar. The belt speeds up when it empties.">
         <span data-icon="hourglass"></span>
         <div class="timer-track"><div id="timer-fill"></div></div>
         <span id="speed-notice" aria-hidden="true" hidden></span>
@@ -81,16 +82,17 @@
     </div>
     <div class="sr-only" id="announce" aria-live="polite"></div>
   </main>
+  <a class="credit" href="https://turturi.itch.io/little-factory" target="_blank" rel="noopener">Little Factory art by Turturi</a>
   </div>
 
   <dialog aria-labelledby="dialog-title">
     <div class="dialog-content">
       <button class="close" data-icon="close" aria-label="Close" title="Close"></button>
-      <h1 id="dialog-title">Paused</h1>
+      <h2 id="dialog-title">Paused</h2>
       <section id="instructions" hidden>
-        <p>Type or tap letters. The game includes board letters at either end. For example, S can turn CAT into SCAT or CATS.</p>
-        <p>Play across or down using at least one new tile. Connect to the board by reusing a letter or forming a crossing word. Every word you form must be in the word list.</p>
-        <p>Tap a highlighted space, swipe across the board, or use Tab or the arrow keys to switch slots. Tap Place or press Enter to play.</p>
+        <p>Type or tap the entire word, including letters already on the belt. To extend CAT, enter SCAT or CATS. Only the S comes from your bank.</p>
+        <p>Play across or down using at least one new package. Connect to the letters on the belt by reusing a letter or forming a crossing word. Every word you form must be in the word list.</p>
+        <p>Tap a highlighted space, swipe across the belt, or use Tab or the arrow keys to switch slots. Tap Place or press Enter to play.</p>
         <p>You can play any word outlined in green. Pink marks extra words you form across it. Each new word scores separately.</p>
         <div class="multipliers">
           <span><b class="double">2L</b>Double letter</span>
@@ -98,7 +100,7 @@
           <span><b class="word-bonus">2W</b>Double word</span>
         </div>
         <p>Bonuses apply when you cover a square. Your bank refills after each play.</p>
-        <p>Your first word starts the 20-second timer. Each word refills the bar at the current speed. Each time the bar empties, the board speeds up by 0.75% of the base speed and the bar refills.</p>
+        <p>Your first word starts the 20-second timer. Each word refills the bar at the current speed. Each time the bar empties, the belt speeds up by 0.75% of the base speed and the bar refills.</p>
         <p>Tap Pause or press Space to stop the clock, change speed or replace your bank.</p>
         <button class="key positive wide" id="done">Close</button>
       </section>
@@ -113,13 +115,13 @@
           <div class="tally"></div>
         </section>
         <fieldset>
-          <legend>Base scroll speed</legend>
+          <legend>Base belt speed</legend>
           <div class="speeds">
             <button class="key" data-speed="22">Slow</button>
             <button class="key" data-speed="13" aria-pressed="true">Normal</button>
             <button class="key" data-speed="7">Fast</button>
           </div>
-          <output id="pace" aria-label="Current scroll speed"></output>
+          <output id="pace" aria-label="Current belt speed"></output>
         </fieldset>
         <button class="key positive wide" id="resume">Resume</button>
         <button class="key wide" id="exchange">Replace bank</button>

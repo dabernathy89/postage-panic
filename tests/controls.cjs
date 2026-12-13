@@ -4,6 +4,27 @@ const { pathToFileURL } = require("node:url");
 const { resolve } = require("node:path");
 const url = process.argv[2] || pathToFileURL(resolve(__dirname, "../dist/index.html")).href;
 
+async function checkArtwork(page) {
+  assert.equal(await page.title(), "Postage Panic");
+  const credit = page.locator("a.credit");
+  assert.equal(await credit.getAttribute("href"), "https://turturi.itch.io/little-factory");
+  assert.match(await credit.innerText(), /Little Factory.*Turturi/);
+  assert.ok(await credit.evaluate(link => {
+    const rect = link.getBoundingClientRect();
+    return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === link;
+  }));
+  // The scene is sized after all sprites decode. Local file URLs disallow pixel reads.
+  await page.locator("#factory[width][height]").waitFor({timeout: 3000});
+  assert.equal(await page.locator("#track canvas").getAttribute("width"), "77");
+  await page.evaluate(async () => {
+    const parcel = new Image();
+    const background = getComputedStyle(document.querySelector("#rack .tile"), "::before").backgroundImage;
+    parcel.src = background.slice(5, -2);
+    await parcel.decode();
+    if (parcel.naturalWidth !== 21 || parcel.naturalHeight !== 21) throw Error("Missing package sprite");
+  });
+}
+
 async function run() {
   const browser = await chromium.launch({headless:true});
   try {
@@ -16,15 +37,18 @@ async function run() {
     const meter = () => desktop.locator('#timer-fill').evaluate(el =>
       el.getBoundingClientRect().width / el.parentElement.getBoundingClientRect().width);
     await desktop.clock.runFor(32);
+    await checkArtwork(desktop);
     assert.equal(await meter(), 0);
-    await desktop.keyboard.type("s");
-    assert.match(await desktop.textContent("#status"), /^\+\d+$/);
-    assert.equal(await desktop.getAttribute("#place","aria-disabled"), "false");
-    await desktop.keyboard.type("t");
-    assert.equal(await desktop.textContent("#status"), "Partial word");
-    assert.equal(await desktop.getAttribute("#place","aria-disabled"), "true");
-    assert.equal(await desktop.locator(".selection").count(),0);
-    await desktop.keyboard.type("ar");
+    for (const letter of "sta") {
+      await desktop.keyboard.type(letter);
+      assert.equal(await desktop.textContent("#status"), "Partial word");
+      assert.equal(await desktop.getAttribute("#place","aria-disabled"), "true");
+      assert.equal(await desktop.locator(".selection, [data-slot]").count(), 0);
+      await desktop.keyboard.press("Enter");
+      assert.equal(await desktop.textContent("#score"), "0");
+      assert.equal(await meter(), 0);
+    }
+    await desktop.keyboard.type("r");
     assert.equal(await desktop.textContent("#status"), "+10");
     assert.deepEqual(await desktop.locator("#breakdown span").allTextContents(), ["STAR +4","SCAT +6"]);
     assert.equal(await desktop.locator(".crossing").count(), 1);
@@ -79,6 +103,7 @@ async function run() {
     p.setDefaultTimeout(3000);
     await p.goto(url);
     await p.evaluate(() => document.fonts.ready);
+    await checkArtwork(p);
     // Headless Chromium has no soft keyboard, so simulate its visible height.
     const keyboard = async height => p.evaluate(h => {
       if (h) Object.defineProperty(visualViewport, 'height', {value:h, configurable:true});
@@ -94,6 +119,18 @@ async function run() {
     });
     const word = () => p.inputValue('#word');
     const slot = () => p.textContent('#position');
+    await p.tap('#rack [data-letter="S"]');
+    assert.equal(await p.getAttribute("#place","aria-disabled"), "true");
+    assert.equal(await p.locator("[data-slot]").count(), 0);
+    // The belt keeps moving, so tap the current center of each package.
+    for (const l of "CAT") {
+      const box = await p.locator('#track [data-letter="'+l+'"]').first().boundingBox();
+      await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    }
+    assert.equal(await word(), "SCAT");
+    assert.equal(await p.textContent("#status"), "+6");
+    assert.equal(await p.locator("#rack .used").count(), 1);
+    await p.tap("#clear");
     for (const l of 'RATE') await p.tap('#rack [data-letter="'+l+'"]');
     assert.equal(await word(), 'RATE');
     const initial = await slot();
@@ -118,6 +155,7 @@ async function run() {
     const predicted = await p.textContent('#status');
     await p.setViewportSize({width:844, height:390});
     await p.waitForTimeout(80);
+    await checkArtwork(p);
     assert.equal(await slot(), chosen);
     assert.equal(await word(), 'RATE');
     assert.deepEqual(await bounds(), []);

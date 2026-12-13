@@ -24,7 +24,7 @@ test("opening words have distinct slots with new tiles connected to the board", 
     for (const slot of slots) {
       assert.ok(slot.added.length >= 1);
       assert.ok(slot.shared > 0 || slot.words.length > 1);
-      assert.ok(slot.word.includes(word));
+      assert.equal(slot.word,word);
       assert.equal(slot.added.length + slot.shared,slot.word.length);
       assert.equal(slot.tiles.length,slot.word.length);
       assert.ok(tileIndices(game.rack,slot.added));
@@ -42,7 +42,8 @@ test("SEND down can start on the S that extends NOW across to SNOW", () => {
   [..."NOW"].forEach((letter,i) => game.at(6+i,4).letter = letter);
   game.score = 336;
   game.msUntilSpeedUp = 6500;
-  const single = game.find("S").slots.find(s => s.id === "5:4:0");
+  assert.deepEqual(game.find("S").slots,[]);
+  const single = game.find("SNOW").slots.find(s => s.id === "5:4:0");
   assert.equal(single.word,"SNOW");
   assert.equal(single.score,7);
   const slot = game.find("SEND").slots.find(s => s.id === "5:4:1");
@@ -101,19 +102,18 @@ test("unfinished entries have no highlighted slots and cannot be placed", () => 
   assert.equal(game.count,0);
 });
 
-test("B before OWL is immediately playable for nine and consumes only B", () => {
-  const game = emptyBoard();
+test("BOWL requires all four letters but consumes only B before OWL", () => {
+  const game = emptyBoard("BO BOW BOWL");
   game.rack = [..."OFZYBINT"];
   [..."OWL"].forEach((letter,i) => game.at(4+i,5).letter = letter);
-  for (const entry of ["B","BO","BOW","BOWL"]) {
+  for (const entry of ["B","BO","BOW"]) {
     const result = game.find(entry);
-    assert.equal(result.state, "ready");
-    const slot = result.slots.find(s => s.id === "3:5:0");
-    assert.equal(slot.word, "BOWL");
-    assert.equal(slot.score, 9);
-    assert.equal(slot.tiles.length, 4);
+    assert.ok(result.slots.every(s => s.word === entry));
+    assert.ok(!result.slots.some(s => s.id === "3:5:0"));
   }
-  const slot = game.find("B").slots.find(s => s.id === "3:5:0");
+  const slot = game.find("BOWL").slots.find(s => s.id === "3:5:0");
+  assert.equal(slot.score,9);
+  assert.equal(slot.tiles.length,4);
   assert.equal(slot.added, "B");
   assert.ok(game.play(slot));
   assert.equal(game.score,9);
@@ -124,13 +124,14 @@ test("B before OWL is immediately playable for nine and consumes only B", () => 
   assert.equal(game.play(slot),false);
 });
 
-test("the same entry can extend a word in either direction", () => {
+test("extensions at either end require the entire word", () => {
   const game = emptyBoard("SCAT CATS");
   game.rack = ["S"];
   [..."CAT"].forEach((letter,i) => game.at(5,2+i).letter = letter);
-  const placements = game.find("S").slots;
-  assert.deepEqual(placements.map(s => s.word).sort(),["CATS","SCAT"]);
-  const cats = placements.find(s => s.word === "CATS");
+  assert.deepEqual(game.find("S"),{slots:[],state:"prefix"});
+  assert.equal(game.find("SCAT").slots[0].id,"5:1:1");
+  const cats = game.find("CATS").slots[0];
+  assert.equal(cats.id,"5:2:1");
   assert.equal(cats.down,true);
   assert.ok(game.play(cats));
   assert.equal(game.at(5,5).letter,"S");
@@ -145,7 +146,9 @@ test("a tile between board letters that makes two words appears once and scores 
   game.at(5,4).letter="B";
   game.at(5,6).letter="T";
   game.at(5,5).bonus="2W";
-  const {slots} = game.find("A");
+  assert.deepEqual(game.find("A").slots,[]);
+  assert.equal(game.find("BAT").slots[0].score,20);
+  const {slots} = game.find("CAT");
   assert.equal(slots.length,1);
   assert.deepEqual(slots[0].words.map(w=>w.word),["CAT","BAT"]);
   assert.equal(slots[0].score,20);
@@ -159,12 +162,12 @@ test("extensions cannot ignore an invalid crossing or a scrolling boundary", () 
   game.rack = ["B"];
   [..."OWL"].forEach((letter,i) => game.at(5,7+i).letter = letter);
   game.at(4,6).letter = "C";
-  assert.equal(game.find("B").slots.length,0);
+  assert.equal(game.find("BOWL").slots.length,0);
   game.at(4,6).letter = "";
-  const slot = game.find("B").slots[0];
+  const slot = game.find("BOWL").slots[0];
   assert.equal(slot.word,"BOWL");
   game.scroll(.3);
-  assert.equal(game.find("B").slots.length,0);
+  assert.equal(game.find("BOWL").slots.length,0);
   assert.equal(game.play(slot),false);
   assert.equal(game.score,0);
 });
@@ -192,6 +195,8 @@ test("the full run is required, and cross words are checked and scored", () => {
   assert.equal(game.find("CAT").slots.some(s=>s.id==="3:4:0"),false);
   game.at(4,3).letter = "D";
   game.lexicon.words.add("DA");
+  // AT is a word, but this placement would silently prepend C.
+  assert.ok(!game.find("AT").slots.some(s => s.id === "4:4:0"));
   game.at(4,4).bonus = "2W";
   game.at(5,4).bonus = "3L";
   const slot = game.find("CAT").slots.find(s=>s.id==="3:4:0");

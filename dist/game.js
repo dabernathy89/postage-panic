@@ -63,15 +63,6 @@
     }
   }
   document.querySelectorAll("[data-icon]").forEach(el => icon(el,el.dataset.icon));
-  for (let i = 0; i < 47; i++) {
-    const mote = document.createElement("i");
-    mote.className = i < 13 ? "spark" : (i % 6 ? "" : "glint");
-    mote.style.left = (i%2 ? 72 : 1) + (i*7.33)%27 + "%";
-    mote.style.top = ((i < 13 ? 82 : 0) + (i*17.83)%(i < 13 ? 18 : 42)) + "%";
-    mote.style.animationDelay = -i*1.31+"s";
-    $("#stars").append(mote);
-  }
-
   const get = key => { try { return localStorage.getItem("wordgame." + key); } catch { return null; } };
   const save = (key,value) => { try { localStorage.setItem("wordgame." + key, value); } catch { /* Storage can be disabled. */ } };
   let best = Number(get("best")) || 0;
@@ -174,7 +165,7 @@
         cells.set(c, el);
       }
     }
-    track.replaceChildren(fragment);
+    track.replaceChildren(factory.belt, fragment);
   }
 
   function onCell(c) {
@@ -352,7 +343,7 @@
       save("best",best);
     }
     $("#best").textContent = best;
-    $(".stats").classList.toggle("large", best >= 1000);
+    $(".stats").classList.toggle("large", best >= 100);
   }
 
   function drawTimer() {
@@ -366,7 +357,7 @@
     timer.setAttribute("aria-valuetext", seconds
       ? seconds + (seconds === 1 ? " second left" : " seconds left")
       : "Timer starts after the first word");
-    if (seconds === 5) $("#announce").textContent = "The board will speed up in five seconds.";
+    if (seconds === 5) $("#announce").textContent = "The belt will speed up in five seconds.";
   }
 
   function resetTimerDisplay() {
@@ -391,6 +382,7 @@
 
   function place() {
     const slot = active();
+    const newPackages = slot?.tiles.filter(c => !c.letter);
     if (result.state !== "ready" || !game.play(slot)) {
       const field = $(".field");
       field.classList.remove("shake");
@@ -411,7 +403,7 @@
     effect.classList.add("show");
     drawRack();
     setWord("");
-    for (const c of slot.tiles) cells.get(c).firstElementChild.classList.add("landed");
+    for (const c of newPackages) cells.get(c).firstElementChild.classList.add("landed");
     updateScore();
     $("#announce").textContent = scoreDescription(slot);
     playSound([523,659,784,1047],.05);
@@ -426,6 +418,7 @@
     word.maxLength = Math.max(game.height, WIDTH);
     main.style.setProperty("--rows",game.height);
     main.classList.toggle("tall",tall);
+    factory.setRows(WIDTH, game.rows.length);
     drawBoard();
     drawRack();
     updateScore();
@@ -447,6 +440,7 @@
         if (highlightMs <= 0) clearOutlines();
       }
       updateTimer(dt, spedUp);
+      factory.advance(dt);
       if (moved) {
         drawBoard();
         if (highlightMs > 0) drawOutlines(game.lastPlay, true);
@@ -461,7 +455,7 @@
   function arrangeControls() {
     const touch = touchLayout.matches;
     main.classList.toggle("touch",touch);
-    word.placeholder = touch ? "Tap tiles or type..." : "Type a word...";
+    word.placeholder = touch ? "Tap packages or type..." : "Type a word...";
     if (touch) {
       $(".touch-actions").prepend(shuffle);
       $("#clear").before(cycle);
@@ -601,6 +595,7 @@
   document.addEventListener("keydown", e => {
     if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     const key = e.key;
+    if (e.target.closest("a")) return;
     const focusedButton = e.target.closest("button:focus-visible");
     if (dialog.open) {
       if (key === " " && e.target === $("#resume")) {

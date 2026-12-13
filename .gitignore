@@ -1,2 +1,5 @@
 .DS_Store
 node_modules/
+
+# Original artist pack is for local use only.
+/little-factory-assets.zip
