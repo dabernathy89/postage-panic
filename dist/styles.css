@@ -93,13 +93,14 @@ svg { width: 100%; height: 100%; display: block; overflow: visible }
 [data-icon] { display: inline-flex; align-items: center; justify-content: center; flex: none }
 .sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap }
 main {
-  width: min(94cqw, 71.3cqh, 748px);
+  width: min(94cqw, 68.9cqh, 748px);
   position: relative;
   container-type: inline-size;
   --rows: 10;
-  --board-ratio: calc(.049 + .951 * var(--rows) / 11);
+  --timer-height: 4.8;
+  --board-ratio: calc(.049 + var(--timer-height) / 100 + .951 * var(--rows) / 11);
 }
-main.tall { width: min(94cqw, 59.5cqh, 700px) }
+main.tall { width: min(94cqw, 57.8cqh, 700px) }
 /* Keep the scores and the bank readable in front of the lake. */
 main::before {
   content: "";
@@ -128,28 +129,7 @@ header {
 .stat-icon { width: 5.9cqw; height: 5.9cqw; filter: drop-shadow(0 3px #160d37) }
 .label { display: block; font-size: max(1.125rem, 3.92cqw); letter-spacing: .08em; text-transform: uppercase; color: #d7ceff }
 .stat output { display: block; font-size: 6.95cqw; margin-top: .35cqw; min-width: 9cqw; color: #fff9ee; }
-.idle {
-  color: #ffb0be;
-  font-size: clamp(1.12rem,4.5cqw,1.8rem);
-  text-align: center;
-  text-shadow: 0 2px var(--ink);
-}
-#score.deducted, #idle.deducted { color: #ff829a }
-#compact-idle {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 4;
-  background: #541d40;
-  border: 2px solid #ff829a;
-  color: #ffd8d3;
-  padding: .1em .5em;
-  font-size: clamp(1rem,4.8cqw,1.9rem);
-  pointer-events: none;
-}
-#compact-idle { display: none }
-#breakdown.at-top:not([hidden]) ~ #compact-idle { top: auto; bottom: 0 }
+#score.deducted { color: #ff829a }
 nav { gap: 1.6cqw }
 .key {
   --face: #49417e;
@@ -252,8 +232,55 @@ nav .key svg { width: 50%; height: 50%; filter: drop-shadow(0 2px #211b52) }
   filter: drop-shadow(0 2px #241e47);
 }
 .scroll-mark.right { left: auto; right: .58cqw }
+#timer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.3cqw;
+  margin: 2.45cqw 2.45cqw 0;
+  padding: 0 .5cqw .4cqw;
+  height: calc(var(--timer-height) * 1cqw);
+}
+#timer [data-icon] { height: 3.65cqw; width: 3.1cqw }
+#timer[data-phase="idle"] [data-icon] { opacity: .6 }
+.timer-track {
+  flex: 1;
+  position: relative;
+  height: 2.35cqw;
+  background: #342e5b;
+  box-shadow: 0 0 0 .35cqw #615588, inset 0 .42cqw #211c46;
+}
+#timer-fill {
+  height: 100%;
+  background: var(--mint);
+  box-shadow: inset 0 .42cqw #ffffff65, inset 0 -.5cqw #27123a50;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+#timer[data-phase="half"] #timer-fill { background: #ffcb58 }
+#timer[data-phase="low"] #timer-fill { background: #ff637f }
+/* Fixed ticks mark seconds while the fill drains smoothly beneath them. */
+.timer-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, transparent calc(100% - max(1px, .33cqw)), #100d2d70 0) 0 0 / 5% 100%;
+}
+#deduction {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  background: #541d40;
+  border: max(1px,.32cqw) solid #ff829a;
+  color: #ffd8d3;
+  padding: 0 .5em;
+  font-size: clamp(1rem,4.4cqw,1.85rem);
+  line-height: 1;
+  pointer-events: none;
+}
 #viewport {
-  margin: 2.45cqw;
+  margin: 0 2.45cqw 2.45cqw;
   position: relative;
   overflow: hidden;
   background: #161434;
@@ -436,11 +463,12 @@ nav .key svg { width: 50%; height: 50%; filter: drop-shadow(0 2px #211b52) }
   padding: .22em .58em;
   font-size: clamp(1rem,4.6cqw,1.75rem);
 }
-#breakdown.at-top { bottom: auto; top: 0; transform: translate(-50%, -12%) }
+#breakdown.at-top { bottom: auto; top: calc((2.45 + var(--timer-height)) * 1cqw); transform: translateX(-50%) }
 #last-play { margin-top: 18px; text-align: center }
 #last-play h2 { font-size: 1.3rem; color: #c6bdee; font-weight: 400; margin: 0 0 5px }
 #effect {
   position: absolute;
+  margin-top: calc(var(--timer-height) * 1cqw);
   font-size: 5.5cqw;
   color: #abffb5;
   pointer-events: none;
@@ -630,13 +658,11 @@ main.touch {
 .typing .touch #dismiss { display: inline-flex }
 .typing .touch #shuffle { display: none }
 @container (max-width: 360px) {
-  header:has(#idle:not([hidden])) .stat:last-child .stat-icon { display: none }
   .cell { font-size: 4.85cqw }
   .tile small { font-size: 3.55cqw; right: .72cqw }
   .tile:not(.rack) { font-size: 4.5cqw }
 }
 @container (max-width: 470px) {
-  #idle { font-size: max(1rem,4.9cqw); line-height: .95 }
   .touch .stats.large .stat-icon { display: none }
   .touch .stats.large output { font-size: 7.5cqw }
   .tally { gap: .12em .5em }
@@ -745,7 +771,6 @@ legend { margin: auto; padding: 0 0 10px; font-size: 1.52rem }
     grid-template-rows: minmax(0, auto) var(--bar) var(--bar);
   }
   .typing header { display: none }
-  .typing #compact-idle:not([hidden]) { display: block }
   .typing .touch #board { width: min(100%, (100cqh - 2 * (var(--bar) + var(--gap)) - 2px) / var(--board-ratio)) }
   .typing .touch .tray { height: min(100%, 56cqw); align-self: center }
   .typing .touch #rack .tile { font-size: min(5.35cqw, 6.2cqh) }
@@ -794,7 +819,6 @@ legend { margin: auto; padding: 0 0 10px; font-size: 1.52rem }
   .typing main.touch { grid-template-rows: repeat(3,auto); --bar: min(43px,28cqh); row-gap: 4cqh }
   .typing .touch #board { grid-row-end: 4 }
   .typing header { display: none }
-  .typing #compact-idle:not([hidden]) { display: block }
   .typing .touch #rack .tile { font-size: min(5cqw, 13cqh) }
   .typing .touch #rack .tile small { font-size: min(3.6cqw, 9cqh) }
 }

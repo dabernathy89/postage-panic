@@ -27,7 +27,6 @@
           <div><span class="label">Best</span><output id="best">0</output></div>
         </div>
       </div>
-      <div id="idle" class="idle" role="timer" hidden></div>
       <nav aria-label="Game controls">
         <button class="key" id="help" aria-label="How to play" title="How to play" data-icon="help"></button>
         <button class="key" id="sound" aria-label="Mute sound" title="Mute sound" data-icon="sound"></button>
@@ -37,6 +36,12 @@
     <section id="board" aria-label="Scrolling letter grid">
       <div class="frame"></div>
       <div class="screws" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div id="timer" role="progressbar" aria-label="Time until you lose one point" aria-valuemin="0"
+           title="Place a word to refill the bar. You lose 1 point when it empties.">
+        <span data-icon="hourglass"></span>
+        <div class="timer-track"><div id="timer-fill"></div></div>
+        <span id="deduction" aria-hidden="true" hidden></span>
+      </div>
       <div id="viewport">
         <div id="track"></div>
       </div>
@@ -44,7 +49,6 @@
       <div class="scroll-mark right" data-icon="fall" aria-hidden="true"></div>
       <div id="effect" aria-hidden="true"></div>
       <div id="breakdown" class="tally" hidden></div>
-      <div id="compact-idle" class="idle" aria-hidden="true" hidden></div>
     </section>
     <section class="tray" aria-label="Letter bank">
       <div id="rack"></div>
@@ -94,7 +98,8 @@
           <span><b class="word-bonus">2W</b>Double word</span>
         </div>
         <p>Bonuses apply when you cover a square. Your bank refills after each play.</p>
-        <p>Each play adds 0.75% of the base scroll speed. After 20 seconds without a play, you lose 1 point, then 1 every 5 seconds until you play or reach zero.</p>
+        <p>Placing a word fills the bar above the grid. It drains over 20 seconds. When it empties, you lose 1 point and the bar refills. The timer stops at zero points.</p>
+        <p>Each play adds 0.75% of the base scroll speed.</p>
         <p>Tap Pause or press Space to stop the clock, change speed or replace your bank.</p>
         <button class="key positive wide" id="done">Close</button>
       </section>

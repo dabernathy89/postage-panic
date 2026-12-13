@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  const {Dictionary, Game, WIDTH, scoreOf, tileIndices} = WordGame;
+  const {Dictionary, Game, WIDTH, PENALTY_MS, scoreOf, tileIndices} = WordGame;
   const $ = selector => document.querySelector(selector);
   const main = $("main");
   const word = $("#word");
@@ -44,6 +44,12 @@
         ".......w.......","......lwy......","......lwy......",".....lwwyy.....",".....lwyyy.....",
         "lllllwwyyyyyyyy","olwwwwyyyyyyyyo",".olyyyyyyyyyoo.","..olyyyyyyyoo..","...lyyyyyyyo...",
         "...lyyyyyyyo...","..lyyyyoyyyyo..","..lyyoo.ooyyo..","..loo.....ooo..","..o.........o.."
+      ]);
+    } else if (name === "hourglass") {
+      target.innerHTML = sprite([
+        "wwwwwwwwwww","yoooooooooy",".a.......p.",".ayyyyyyyp.","..ayyyyyp..",
+        "...ayyyp...","....aya....","...a.y.p...","..a..y..p..",".a..yyy..p.",
+        ".ayyyyyyyp.","wwwwwwwwwww","yoooooooooy"
       ]);
     } else if (name === "trophy") {
       target.innerHTML = sprite([
@@ -113,11 +119,13 @@
   const active = () => result.slots[index];
   const outlines = document.createElement("div");
   const breakdown = $("#breakdown");
-  const idle = $("#idle");
-  const compactIdle = $("#compact-idle");
+  const timer = $("#timer");
+  const timerFill = $("#timer-fill");
+  const deduction = $("#deduction");
+  timer.setAttribute("aria-valuemax", PENALTY_MS / 1000);
   let highlightMs = 0;
   let lossMs = 0;
-  let warnedSeconds = 0;
+  let displayedSeconds;
   const cells = new Map();
   const highlighted = new Map();
 
@@ -350,42 +358,41 @@
     $(".stats").classList.toggle("large", best >= 1000);
   }
 
-  function displayWarning(text) {
-    for (const timer of [idle, compactIdle]) {
-      timer.hidden = !text;
-      timer.textContent = text;
-      timer.classList.toggle("deducted", lossMs > 0);
-    }
-    $("#score").classList.toggle("deducted", lossMs > 0);
+  function drawTimer() {
+    const remaining = game.msUntilPenalty;
+    timerFill.style.transform = "scaleX(" + remaining / PENALTY_MS + ")";
+    const seconds = Math.ceil(remaining / 1000);
+    if (displayedSeconds === seconds) return;
+    displayedSeconds = seconds;
+    timer.dataset.phase = !seconds ? "idle" : seconds <= 5 ? "low" : seconds <= 10 ? "half" : "full";
+    timer.setAttribute("aria-valuenow", seconds);
+    timer.setAttribute("aria-valuetext", seconds
+      ? seconds + (seconds === 1 ? " second left" : " seconds left")
+      : "Timer inactive at zero points");
+    if (seconds === 5) $("#announce").textContent = "One point will be lost in five seconds.";
   }
 
-  function updateWarning(dt, lost) {
+  function clearLoss() {
+    lossMs = 0;
+    deduction.hidden = true;
+    $("#score").classList.remove("deducted");
+  }
+
+  function updateTimer(dt, lost) {
+    if (game.score || lost) drawTimer();
     if (lost) {
       updateScore();
       lossMs = 1250;
       const message = "−" + lost + (lost === 1 ? " point" : " points");
-      displayWarning(message);
+      deduction.textContent = message;
+      deduction.hidden = false;
+      $("#score").classList.add("deducted");
       $("#announce").textContent = message + " for inactivity. Score " + game.score;
       playSound([330,220]);
-      return;
+    } else if (lossMs > 0) {
+      lossMs -= dt;
+      if (lossMs <= 0) clearLoss();
     }
-    if (lossMs > 0) {
-      lossMs = Math.max(0, lossMs - dt);
-      if (lossMs > 0) return;
-      warnedSeconds = -1;
-    }
-    const seconds = game.score > 0 && game.msUntilPenalty <= 5000
-      ? Math.ceil(game.msUntilPenalty / 1000) : 0;
-    if (warnedSeconds === seconds) return;
-    warnedSeconds = seconds;
-    displayWarning(seconds ? "−1 in " + seconds + "s" : "");
-    if (seconds === 5) $("#announce").textContent = "One point will be lost in five seconds.";
-  }
-
-  function clearWarning() {
-    lossMs = 0;
-    warnedSeconds = 0;
-    displayWarning("");
   }
 
   function place() {
@@ -398,7 +405,8 @@
       playSound([195,146]);
       return;
     }
-    clearWarning();
+    clearLoss();
+    drawTimer();
     highlightMs = slot.words.length > 1 ? 3000 : 0;
     const center = slot.tiles[Math.floor((slot.tiles.length-1)/2)];
     const effect = $("#effect");
@@ -421,7 +429,8 @@
     const tall = matchMedia("(max-aspect-ratio: 3/5) and (min-height: 640px)").matches;
     game = new Game(lexicon, tall ? 13 : 10);
     highlightMs = 0;
-    clearWarning();
+    clearLoss();
+    drawTimer();
     $("#effect").classList.remove("show");
     word.maxLength = Math.max(game.height, WIDTH);
     main.style.setProperty("--rows",game.height);
@@ -446,7 +455,7 @@
         highlightMs -= dt;
         if (highlightMs <= 0) clearOutlines();
       }
-      updateWarning(dt, lost);
+      updateTimer(dt, lost);
       if (moved) {
         drawBoard();
         if (highlightMs > 0) drawOutlines(game.lastPlay, true);

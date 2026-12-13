@@ -3,8 +3,7 @@
 const WordGame = (() => {
   const WIDTH = 11;
   const SPEED_GAIN_PER_WORD = 0.0075;
-  const FIRST_PENALTY_MS = 20000;
-  const REPEAT_PENALTY_MS = 5000;
+  const PENALTY_MS = 20000;
   const POINTS = [1,3,3,2,1,4,2,4,1,8,5,1,3,1,1,3,10,1,1,1,1,4,4,8,4,10];
   const BANK = "RASDETIG".split("");
   const VOWELS = "AAEEEEEIIOOU";
@@ -48,7 +47,7 @@ const WordGame = (() => {
       this.score = 0;
       this.count = 0;
       this.lastPlay = null;
-      this.msUntilPenalty = FIRST_PENALTY_MS;
+      this.msUntilPenalty = 0;
       this.rack = BANK.slice();
       this.offset = 0;
       this.rows = Array.from({length: height + 1}, (_, i) => makeRow(i - 1));
@@ -88,10 +87,10 @@ const WordGame = (() => {
       if (this.score > 0) {
         this.msUntilPenalty -= ms;
         if (this.msUntilPenalty <= 0) {
-          const due = 1 + Math.floor(-this.msUntilPenalty / REPEAT_PENALTY_MS);
+          const due = 1 + Math.floor(-this.msUntilPenalty / PENALTY_MS);
           lost = Math.min(this.score, due);
           this.score -= lost;
-          this.msUntilPenalty += due * REPEAT_PENALTY_MS;
+          this.msUntilPenalty = this.score ? this.msUntilPenalty + due * PENALTY_MS : 0;
         }
       }
       return {...this.scroll(ms / 1000 / this.secondsPerRow(baseSeconds)), lost};
@@ -289,12 +288,12 @@ const WordGame = (() => {
       this.score += current.score;
       this.count++;
       this.lastPlay = current;
-      this.msUntilPenalty = FIRST_PENALTY_MS;
+      this.msUntilPenalty = PENALTY_MS;
       this.refill();
       return true;
     }
   }
 
-  return {Game, Dictionary, WIDTH, scoreOf, tileIndices};
+  return {Game, Dictionary, WIDTH, PENALTY_MS, scoreOf, tileIndices};
 })();
 if (typeof module === "object") module.exports = WordGame;

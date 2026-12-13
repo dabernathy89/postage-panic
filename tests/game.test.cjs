@@ -189,24 +189,30 @@ test("every crossing appears in the breakdown for the selected placement", () =>
   assert.equal(game.count,1);
 });
 
-test("the penalty starts at 20 seconds, repeats every 5 and stops at zero", () => {
+test("each 20-second cycle costs one point until the score reaches zero", () => {
   const game = new Game(lexicon);
+  assert.equal(game.msUntilPenalty,0);
   assert.ok(game.play(game.find("STAR").slots[0]));
+  assert.equal(game.msUntilPenalty,20000);
   assert.equal(game.advance(19999,13).lost,0);
+  assert.equal(game.msUntilPenalty,1);
   assert.equal(game.advance(1,13).lost,1);
   assert.equal(game.score,9);
-  assert.equal(game.advance(4999,13).lost,0);
+  assert.equal(game.msUntilPenalty,20000);
+  assert.equal(game.advance(19999,13).lost,0);
   assert.equal(game.advance(1,13).lost,1);
-  assert.equal(game.advance(15000,13).lost,3);
+  assert.equal(game.advance(60125,13).lost,3);
+  assert.equal(game.msUntilPenalty,19875);
   assert.equal(game.score,5);
-  assert.equal(game.advance(90000,13).lost,5);
+  assert.equal(game.advance(120000,13).lost,5);
   assert.equal(game.score,0);
+  assert.equal(game.msUntilPenalty,0);
   assert.equal(game.advance(90000,13).lost,0);
   assert.equal(game.count,1);
   assert.equal(game.secondsPerRow(13),13/1.0075);
 });
 
-test("only playing another word restarts the full grace period", () => {
+test("a valid play refills a partly drained timer, shuffling and invalid plays do not", () => {
   const game = new Game(lexicon);
   assert.equal(game.advance(4000,13).lost,0);
   assert.ok(game.play(game.find("STAR").slots[0]));
@@ -214,7 +220,7 @@ test("only playing another word restarts the full grace period", () => {
   assert.equal(game.play(null),false);
   game.shuffle();
   const slot = game.find("DOG").slots[0];
-  assert.equal(game.advance(1000,22).lost,1);
+  assert.equal(game.msUntilPenalty,1000);
   assert.ok(game.play(slot));
   assert.equal(game.msUntilPenalty,20000);
   game.advance(19999,7);

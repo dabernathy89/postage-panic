@@ -10,7 +10,13 @@ async function run() {
     const errors = [];
     const desktop = await browser.newPage({viewport:{width:1280, height:720}});
     desktop.on("pageerror", e => errors.push(e.message));
+    await desktop.clock.install({time: new Date(2026,0,1)});
+    await desktop.clock.pauseAt(new Date(2026,0,1,0,1));
     await desktop.goto(url);
+    const meter = () => desktop.locator('#timer-fill').evaluate(el =>
+      el.getBoundingClientRect().width / el.parentElement.getBoundingClientRect().width);
+    await desktop.clock.runFor(32);
+    assert.equal(await meter(), 0);
     await desktop.keyboard.type("star");
     assert.equal(await desktop.textContent("#status"), "+10");
     assert.deepEqual(await desktop.locator("#breakdown span").allTextContents(), ["STAR +4","SCAT +6"]);
@@ -26,6 +32,23 @@ async function run() {
     await desktop.keyboard.press("Enter");
     assert.equal(await desktop.textContent("#score"), String(points));
     assert.equal(await desktop.isVisible(".placed .crossing"), true);
+    assert.equal(await meter(), 1);
+    await desktop.clock.runFor(10000);
+    assert.equal(await meter(), .5);
+    await desktop.keyboard.press("Space");
+    await desktop.clock.runFor(12000);
+    assert.equal(await meter(), .5);
+    await desktop.keyboard.press("Space");
+    await desktop.clock.runFor(6016);
+    assert.equal(await desktop.getAttribute("#timer","data-phase"), "low");
+    assert.equal(await desktop.textContent("#score"), String(points));
+    await desktop.clock.runFor(4000);
+    assert.equal(await meter(), 1);
+    assert.equal(await desktop.textContent("#score"), String(points - 1));
+    assert.equal(await desktop.textContent("#deduction"), "−1 point");
+    await desktop.clock.runFor(5008);
+    assert.equal(await desktop.textContent("#score"), String(points - 1));
+    assert.equal(await desktop.isVisible("#deduction"), false);
     await desktop.keyboard.press("Space");
     assert.deepEqual(await desktop.locator("#last-play span").allTextContents(), ["STAR +4","SCAT +6"]);
     assert.equal(await desktop.textContent("#last-play strong"), "Total 10");
@@ -34,11 +57,12 @@ async function run() {
     assert.equal(await desktop.textContent("#pace"), "6.95 seconds per row");
     await desktop.click("#restart");
     await desktop.click("#reset");
+    assert.equal(await meter(), 0);
     await desktop.click("#pause");
     assert.equal(await desktop.textContent("#pace"), "7.00 seconds per row");
     assert.equal(await desktop.isVisible("#last-play"), false);
     await desktop.close();
-    console.log("PASS desktop keyboard placement");
+    console.log("PASS desktop keyboard placement, timer, pause and point deduction");
 
     const p = await browser.newPage({viewport:{width:390, height:844}, isMobile:true, hasTouch:true, deviceScaleFactor:2.5});
     p.on('pageerror', e => errors.push(e.message));
@@ -53,7 +77,7 @@ async function run() {
       visualViewport.dispatchEvent(new Event('resize'));
     }, height);
     const bounds = async() => p.evaluate(() => {
-      const elements = ['#board', '#rack', '.compose', '.touch-actions', '#clear', '#dismiss', '#cycle', '#next', '#place', '#word'];
+      const elements = ['#board', '#timer', '#rack', '.compose', '.touch-actions', '#clear', '#dismiss', '#cycle', '#next', '#place', '#word'];
       return elements.filter(s => {
         const r = document.querySelector(s).getBoundingClientRect();
         return r.top<-.5||r.left<-.5||r.right>window.innerWidth+.5||r.bottom>visualViewport.height+.5;
@@ -90,6 +114,7 @@ async function run() {
     assert.deepEqual(await bounds(), []);
     await p.tap('#place');
     assert.equal(await p.textContent('#score'), String(+predicted));
+    assert.equal(await p.getAttribute('#timer','data-phase'), 'full');
     await p.tap('#pause');
     assert.equal(await p.textContent('#pace'), '12.90 seconds per row');
     await p.tap('#resume');
@@ -129,6 +154,7 @@ async function run() {
     await p.tap('#word');
     for (const h of [274, 252, 200, 170, 155, 135]) {
       await keyboard(h);
+      assert.equal(await p.isVisible('#timer-fill'), true);
       assert.deepEqual(await bounds(), [], 'height '+h);
     }
     await p.tap('#dismiss');

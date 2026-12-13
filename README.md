@@ -22,7 +22,7 @@ On a phone, tap the tiles to enter a word without opening the keyboard. Tap the 
 
 The green outline shows the main word. Pink outlines mark additional words formed by the new tiles. A breakdown appears before and after a multiword play. You can review the last play in the pause menu. On the opening board, placing STAR down to extend CAT into SCAT scores 4 plus 6 for a total of 10. An unchanged word earns no extra points.
 
-After 20 seconds of active play without a successful placement, you lose 1 point. A countdown appears 5 seconds before the deduction. You lose 1 more point every 5 seconds until you place a word or reach zero. Pausing, opening help or switching away from the tab freezes the clock. Your best score stays intact.
+Each successful placement fills the timer bar above the grid. It drains over 20 seconds of active play, turning amber at 10 seconds and red at 5. Each time the bar empties, you lose 1 point and the bar refills for another 20 seconds. At zero points the bar stays empty until you score again. Pausing, opening help or switching away from the tab freezes the clock. Your best score stays intact.
 
 Each successful placement adds 0.75% of the base scrolling speed, even when it forms several words. The time per row is `base seconds / (1 + 0.0075 × placements)`. Normal starts at 13 seconds per row and takes 5.2 seconds per row after 200 placements. Speed increases have no cap.
 
