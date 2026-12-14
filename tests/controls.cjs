@@ -236,8 +236,9 @@ async function run() {
     assert.equal(await word(), '');
     assert.equal(await p.evaluate(() => document.activeElement.id), 'word');
     const firstScore = Number(await p.textContent('#score'));
-    await p.keyboard.type('rate');
-    assert.equal(await word(), 'RATE');
+    // R remains in the bank after STONE, regardless of the random refill.
+    await p.keyboard.type('rink');
+    assert.equal(await word(), 'RINK');
     await p.tap('#place');
     assert.ok(Number(await p.textContent('#score')) > firstScore);
     assert.equal(await word(), '');
