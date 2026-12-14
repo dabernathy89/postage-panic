@@ -1,10 +1,10 @@
 # Postage Panic
 
-[Download Postage Panic](https://github.com/dabernathy89/postage-panic/raw/refs/heads/main/Postage%20Panic.html) and open the HTML file in a browser to play offline. If you cloned the repository, you can also open `dist/index.html`. No build step or server is required.
+[Play Postage Panic in your browser](https://postage-panic.danielabernathy.dev/) or [download the HTML file](https://github.com/dabernathy89/postage-panic/raw/refs/heads/main/Postage%20Panic.html) to play offline. If you cloned the repository, you can also open `dist/index.html`. No build step or server is required.
 
-![Postage Panic previewing STAR down and SCAT across on the conveyor belt for 10 points](docs/gameplay.png)
+![Postage Panic previewing RAIN down and ON across on the conveyor belt for 8 points](docs/gameplay.png)
 
-Place letter packages on the moving conveyor belt. Type or tap the full word, including any letters already on the belt. Placements appear only for the word you entered. Use at least one new tile and connect to the board by reusing a letter or forming a crossing word. For example, placing SEND down with the S immediately before NOW forms SNOW across. Without bonuses, SEND scores 5 and SNOW scores 7. Every word you form must be valid. Only new tiles consume bank letters and activate bonus squares.
+Place letter packages on the moving conveyor belt. Each new game starts with a randomized board and letter bank. Type or tap the full word, including any letters already on the belt. Placements appear only for the word you entered. Use at least one new tile and connect to the board by reusing a letter or forming a crossing word. For example, placing SEND down with the S immediately before NOW forms SNOW across. Without bonuses, SEND scores 5 and SNOW scores 7. Every word you form must be valid. Only new tiles consume bank letters and activate bonus squares.
 
 | Control | Action |
 | --- | --- |
@@ -22,7 +22,7 @@ On a phone, tap the packages to enter a word without opening the keyboard. Tap t
 
 ## Scoring and pace
 
-The green outline shows the main word. Pink outlines mark additional words formed by the new tiles. A breakdown appears before and after a multiword play. You can review the last play in the pause menu. On the opening board, placing STAR down to extend CAT into SCAT scores 4 plus 6 for a total of 10. An unchanged word earns no extra points.
+The green outline shows the main word. Pink outlines mark additional words formed by the new tiles. A breakdown appears before and after a multiword play. You can review the last play in the pause menu. For example, placing SEND down to extend NOW into SNOW scores 5 plus 7 for a total of 12 when there are no bonuses. An unchanged word earns no extra points.
 
 Your first word starts the timer above the grid. The bar drains over 20 seconds of active play, turning amber at 10 seconds and red at 5. Each successful placement refills it at the current scroll speed. Pausing, opening help or switching away from the tab freezes the clock.
 

@@ -937,10 +937,22 @@ const WordGame = (() => {
   const SPEED_GAIN = 0.0075;
   const TIMER_MS = 20000;
   const POINTS = [1,3,3,2,1,4,2,4,1,8,5,1,3,1,1,3,10,1,1,1,1,4,4,8,4,10];
-  const BANK = "RASDETIG".split("");
+  const BANK_SIZE = 8;
   const VOWELS = "AAEEEEEIIOOU";
   const CONSONANTS = "BBCCDDDDFFGGGHHJKLLLLMMNNNNNNPPRRRRRRSSSSSSTTTTTTVVWWXYYZ";
   const SEEDS = ["ART","SEA","NET","OAR","BEE","ICE","SKY","RED","HAT","OWL","AIR","SUN","MAP","DAY","INK","TEA","CAR","DOG","KEY","FOX","GEM","LOG","RAY","TIP","FIN","ELM","DOT","HEN"];
+  // Each pair gives the opening bank a letter that extends a word on the belt.
+  const OPENINGS = [
+    ["ART","CART"], ["ART","PART"], ["ART","ARTS"],
+    ["SEA","SEAT"], ["SEA","SEAL"], ["SEA","SEAS"],
+    ["NET","NETS"], ["OAR","OARS"], ["OAR","SOAR"],
+    ["BEE","BEES"], ["ICE","ICED"], ["ICE","DICE"], ["ICE","MICE"], ["ICE","RICE"],
+    ["RED","REDS"], ["HAT","HATS"], ["OWL","BOWL"], ["OWL","FOWL"], ["OWL","OWLS"],
+    ["AIR","AIRS"], ["SUN","SUNS"], ["MAP","MAPS"], ["DAY","DAYS"], ["INK","INKS"],
+    ["TEA","TEAS"], ["CAR","CARS"], ["CAR","CARD"], ["CAR","CARE"],
+    ["DOG","DOGS"], ["KEY","KEYS"], ["GEM","GEMS"], ["LOG","LOGS"],
+    ["RAY","RAYS"], ["TIP","TIPS"], ["FIN","FINS"], ["ELM","ELMS"], ["DOT","DOTS"], ["HEN","HENS"]
+  ];
   const scoreOf = letter => POINTS[letter.charCodeAt(0) - 65];
   const pick = (items, random) => items[Math.floor(random() * items.length)];
   const slotKey = (x, y, down) => x + ":" + y + ":" + Number(down);
@@ -981,23 +993,75 @@ const WordGame = (() => {
       this.lastPlay = null;
       this.speedUps = 0;
       this.msUntilSpeedUp = 0;
-      this.rack = BANK.slice();
+      this.rack = [];
       this.offset = 0;
       this.rows = Array.from({length: height + 1}, (_, i) => makeRow(i - 1));
       this.rowNumber = 0;
       this.seed();
+      this.refill();
+      this.shuffle();
     }
 
     seed() {
-      for (const [x, y, word, down] of [[7,1,"E"],[2,2,"CAT"],[8,4,"OAK",true],[1,5,"R"],[5,7,"S"],[3,10,"INK"],[8,11,"A"]]) {
-        for (let i = 0; i < word.length; i++) {
-          const tile = this.at(x + (down ? 0 : i), y + (down ? i : 0));
-          if (tile) tile.letter = word[i];
+      const options = OPENINGS.filter(([base, word]) =>
+        this.lexicon.words.has(base) && this.lexicon.words.has(word));
+      const [base, extended] = options.length ? pick(options, this.random) : [pick(SEEDS, this.random), null];
+      const prefix = extended && extended.endsWith(base);
+
+      // Keep one open space around each group of letters. Reserve the opening
+      // extension and its neighbors so later groups cannot block that move.
+      const positions = (word, reserve, extension) => {
+        const result = [];
+        for (const [dx, dy] of word.length === 1 ? [[1, 0]] : [[1, 0], [0, 1]]) {
+          for (let y = 1; y < this.height - 1; y++) {
+            for (let x = 1; x < WIDTH - 1; x++) {
+              const endX = x + dx * (word.length - 1), endY = y + dy * (word.length - 1);
+              if (endX >= WIDTH - 1 || endY >= this.height - 1) continue;
+              const extraX = prefix ? x - dx : endX + dx;
+              const extraY = prefix ? y - dy : endY + dy;
+              if (extension && (extraX < 1 || extraX >= WIDTH - 1 || extraY < 1 || extraY >= this.height - 1)) continue;
+              let clear = true;
+              for (let i = 0; i < word.length && clear; i++) {
+                const cx = x + dx * i, cy = y + dy * i;
+                if (reserve && Math.abs(cx - reserve.x) <= 1 && Math.abs(cy - reserve.y) <= 1) {
+                  clear = false;
+                  break;
+                }
+                for (let ox = -1; ox <= 1 && clear; ox++) {
+                  for (let oy = -1; oy <= 1; oy++) {
+                    if (this.at(cx + ox, cy + oy)?.letter) { clear = false; break; }
+                  }
+                }
+              }
+              if (clear) result.push({x, y, dx, dy, extraX, extraY});
+            }
+          }
         }
+        return result;
+      };
+      const place = (word, position) => {
+        [...word].forEach((letter, i) => {
+          this.at(position.x + position.dx * i, position.y + position.dy * i).letter = letter;
+        });
+      };
+      const anchor = pick(positions(base, null, !!extended), this.random);
+      place(base, anchor);
+      const reserve = extended ? {x: anchor.extraX, y: anchor.extraY} : null;
+      if (extended) this.rack.push(prefix ? extended[0] : extended.at(-1));
+
+      const groups = [pick(SEEDS, this.random), ...Array.from({length: 3}, () => pick("ADEILNORST", this.random))];
+      if (this.height > 10) groups.push(pick(SEEDS, this.random), pick("ADEILNORST", this.random));
+      for (const word of groups) {
+        const available = positions(word, reserve, false);
+        if (available.length) place(word, pick(available, this.random));
       }
-      for (const [x, y, bonus] of [[1,1,"2L"],[9,1,"2W"],[6,3,"3L"],[3,5,"2W"],[1,8,"3L"],[7,8,"2L"],[9,10,"2W"],[2,11,"2L"]]) {
-        const tile = this.at(x, y);
-        if (tile && !tile.letter) tile.bonus = bonus;
+
+      const bonuses = ["2L", "2W", "3L", "2W", "3L", "2L"];
+      if (this.height > 10) bonuses.push("2W", "2L");
+      const open = this.rows.flatMap(row => row.y >= 0 && row.y < this.height ? row.cells.filter(c => !c.letter) : []);
+      for (const bonus of bonuses) {
+        const index = Math.floor(this.random() * open.length);
+        open.splice(index, 1)[0].bonus = bonus;
       }
     }
 
@@ -1072,8 +1136,8 @@ const WordGame = (() => {
 
     refill() {
       let vowels = this.rack.filter(c => VOWELS.includes(c)).length;
-      while (this.rack.length < BANK.length) {
-        const missing = BANK.length - this.rack.length;
+      while (this.rack.length < BANK_SIZE) {
+        const missing = BANK_SIZE - this.rack.length;
         const vowel = vowels + missing <= 3 || (vowels < 4 && this.random() < 0.4) || (this.rack.includes("Q") && !this.rack.includes("U"));
         let pool = vowel ? VOWELS : CONSONANTS;
         if (this.rack.includes("Q") && !this.rack.includes("U")) pool = "U";

@@ -4,6 +4,17 @@ const { pathToFileURL } = require("node:url");
 const { resolve } = require("node:path");
 const url = process.argv[2] || pathToFileURL(resolve(__dirname, "../dist/index.html")).href;
 
+async function useRandomSeed(page, initialSeed) {
+  await page.addInitScript(seed => {
+    Math.random = () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let value = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      value ^= value + Math.imul(value ^ (value >>> 7), 61 | value);
+      return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    };
+  }, initialSeed);
+}
+
 async function checkArtwork(page) {
   assert.equal(await page.title(), "Postage Panic");
   const credit = page.locator("a.credit");
@@ -29,8 +40,29 @@ async function run() {
   const browser = await chromium.launch({headless:true});
   try {
     const errors = [];
+    const randomPage = await browser.newPage({viewport:{width:1280, height:720}});
+    await randomPage.goto(url);
+    const boardSignature = () => randomPage.locator("#track .cell").evaluateAll(cells =>
+      cells.map(cell => cell.querySelector(".tile")?.dataset.letter || cell.textContent || ".").join("|"));
+    const bankSignature = () => randomPage.locator("#rack .tile").evaluateAll(tiles =>
+      tiles.map(tile => tile.dataset.letter).join(""));
+    const boards = new Set([await boardSignature()]);
+    const banks = new Set([await bankSignature()]);
+    for (let i = 0; i < 3; i++) {
+      await randomPage.click("#pause");
+      await randomPage.click("#restart");
+      await randomPage.click("#reset");
+      boards.add(await boardSignature());
+      banks.add(await bankSignature());
+    }
+    assert.ok(boards.size > 1);
+    assert.ok(banks.size > 1);
+    await randomPage.close();
+    console.log("PASS new games generate different boards and banks");
+
     const desktop = await browser.newPage({viewport:{width:1280, height:720}});
     desktop.on("pageerror", e => errors.push(e.message));
+    await useRandomSeed(desktop, 9);
     await desktop.clock.install({time: new Date(2026,0,1)});
     await desktop.clock.pauseAt(new Date(2026,0,1,0,1));
     await desktop.goto(url);
@@ -39,7 +71,7 @@ async function run() {
     await desktop.clock.runFor(32);
     await checkArtwork(desktop);
     assert.equal(await meter(), 0);
-    for (const letter of "sta") {
+    for (const letter of "rai") {
       await desktop.keyboard.type(letter);
       assert.equal(await desktop.textContent("#status"), "Partial word");
       assert.equal(await desktop.getAttribute("#place","aria-disabled"), "true");
@@ -48,9 +80,9 @@ async function run() {
       assert.equal(await desktop.textContent("#score"), "0");
       assert.equal(await meter(), 0);
     }
-    await desktop.keyboard.type("r");
-    assert.equal(await desktop.textContent("#status"), "+10");
-    assert.deepEqual(await desktop.locator("#breakdown span").allTextContents(), ["STAR +4","SCAT +6"]);
+    await desktop.keyboard.type("n");
+    assert.equal(await desktop.textContent("#status"), "+8");
+    assert.deepEqual(await desktop.locator("#breakdown span").allTextContents(), ["RAIN +6","ON +2"]);
     assert.equal(await desktop.locator(".crossing").count(), 1);
     const first = await desktop.getAttribute(".selection", "style");
     await desktop.keyboard.press("Tab");
@@ -83,8 +115,8 @@ async function run() {
     assert.equal(await desktop.textContent("#score"), String(points));
     assert.equal(await desktop.isVisible("#speed-notice"), false);
     await desktop.keyboard.press("Space");
-    assert.deepEqual(await desktop.locator("#last-play span").allTextContents(), ["STAR +4","SCAT +6"]);
-    assert.equal(await desktop.textContent("#last-play strong"), "Total 10");
+    assert.deepEqual(await desktop.locator("#last-play span").allTextContents(), ["RAIN +6","ON +2"]);
+    assert.equal(await desktop.textContent("#last-play strong"), "Total 8");
     assert.equal(await desktop.textContent("#pace"), "12.90 seconds per row");
     await desktop.click('[data-speed="7"]');
     assert.equal(await desktop.textContent("#pace"), "6.95 seconds per row");
@@ -101,6 +133,7 @@ async function run() {
     p.on('pageerror', e => errors.push(e.message));
     p.on('console', m => {if (m.type()==='error')errors.push(m.text())});
     p.setDefaultTimeout(3000);
+    await useRandomSeed(p, 1);
     await p.goto(url);
     await p.evaluate(() => document.fonts.ready);
     await checkArtwork(p);
@@ -119,20 +152,22 @@ async function run() {
     });
     const word = () => p.inputValue('#word');
     const slot = () => p.textContent('#position');
-    await p.tap('#rack [data-letter="S"]');
+    const firstBox = await p.locator('#track [data-letter="D"]').first().boundingBox();
+    await p.touchscreen.tap(firstBox.x + firstBox.width / 2, firstBox.y + firstBox.height / 2);
     assert.equal(await p.getAttribute("#place","aria-disabled"), "true");
     assert.equal(await p.locator("[data-slot]").count(), 0);
     // The belt keeps moving, so tap the current center of each package.
-    for (const l of "CAT") {
+    for (const l of "OG") {
       const box = await p.locator('#track [data-letter="'+l+'"]').first().boundingBox();
       await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     }
-    assert.equal(await word(), "SCAT");
+    await p.tap('#rack [data-letter="S"]');
+    assert.equal(await word(), "DOGS");
     assert.equal(await p.textContent("#status"), "+6");
     assert.equal(await p.locator("#rack .used").count(), 1);
     await p.tap("#clear");
-    for (const l of 'RATE') await p.tap('#rack [data-letter="'+l+'"]');
-    assert.equal(await word(), 'RATE');
+    for (const l of 'STONE') await p.tap('#rack [data-letter="'+l+'"]');
+    assert.equal(await word(), 'STONE');
     const initial = await slot();
     const session = await p.context().newCDPSession(p);
     const swipe = async dx => {
@@ -149,7 +184,7 @@ async function run() {
     assert.notEqual(await slot(), initial);
     await swipe(100);
     assert.equal(await slot(), initial);
-    assert.equal(await word(), 'RATE');
+    assert.equal(await word(), 'STONE');
     await p.tap('#next');
     const chosen = await slot();
     const predicted = await p.textContent('#status');
@@ -157,7 +192,7 @@ async function run() {
     await p.waitForTimeout(80);
     await checkArtwork(p);
     assert.equal(await slot(), chosen);
-    assert.equal(await word(), 'RATE');
+    assert.equal(await word(), 'STONE');
     assert.deepEqual(await bounds(), []);
     await p.tap('#place');
     assert.equal(await p.textContent('#score'), String(+predicted));
@@ -173,15 +208,15 @@ async function run() {
     await p.reload();
     await p.tap('#word');
     await keyboard(430);
-    await p.keyboard.type("star");
+    await p.keyboard.type("stone");
     assert.equal(await p.isVisible('#dismiss'), true);
     assert.equal(await p.isVisible('#breakdown'), true);
     await p.tap('#next');
     assert.equal(await p.evaluate(() => document.activeElement.id), 'word');
     await p.tap('#erase');
-    assert.equal(await word(), 'STA');
-    await p.tap('#rack [data-letter="R"]');
-    assert.equal(await word(), 'STAR');
+    assert.equal(await word(), 'STON');
+    await p.tap('#rack [data-letter="E"]');
+    assert.equal(await word(), 'STONE');
     assert.equal(await p.evaluate(() => document.activeElement.id), 'word');
     for (const h of [515, 420, 350, 320, 292]) {
       await keyboard(h);
@@ -190,7 +225,7 @@ async function run() {
     await p.tap('#dismiss');
     assert.notEqual(await p.evaluate(() => document.activeElement.id), 'word');
     await keyboard(0);
-    assert.equal(await word(), 'STAR');
+    assert.equal(await word(), 'STONE');
     await p.tap('#word');
     await keyboard(430);
     await p.evaluate(() => {
@@ -201,8 +236,8 @@ async function run() {
     assert.equal(await word(), '');
     assert.equal(await p.evaluate(() => document.activeElement.id), 'word');
     const firstScore = Number(await p.textContent('#score'));
-    await p.keyboard.type('dig');
-    assert.equal(await word(), 'DIG');
+    await p.keyboard.type('rate');
+    assert.equal(await word(), 'RATE');
     await p.tap('#place');
     assert.ok(Number(await p.textContent('#score')) > firstScore);
     assert.equal(await word(), '');

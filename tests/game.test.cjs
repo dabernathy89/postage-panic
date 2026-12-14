@@ -15,8 +15,72 @@ function emptyBoard(words) {
   return game;
 }
 
+function fixedBoard() {
+  const game = emptyBoard();
+  game.rack = [..."RASDETIG"];
+  for (const [x, y, word, down] of [[7,1,"E"],[2,2,"CAT"],[8,4,"OAK",true],[1,5,"R"],[5,7,"S"]]) {
+    [...word].forEach((letter, i) => {
+      game.at(x + (down ? 0 : i), y + (down ? i : 0)).letter = letter;
+    });
+  }
+  for (const [x, y, bonus] of [[1,1,"2L"],[9,1,"2W"],[6,3,"3L"],[3,5,"2W"],[1,8,"3L"],[7,8,"2L"]]) {
+    game.at(x, y).bonus = bonus;
+  }
+  return game;
+}
+
+function seededRandom(seed) {
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let value = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    value ^= value + Math.imul(value ^ (value >>> 7), 61 | value);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+test("random openings vary and always contain an immediately playable word", () => {
+  for (const height of [10, 13]) {
+    const boards = new Set(), banks = new Set(), bonusLayouts = new Set();
+    for (let seed = 1; seed <= 100; seed++) {
+      const game = new Game(lexicon, height, seededRandom(seed));
+      const cells = game.rows.flatMap(row => row.cells);
+      boards.add(cells.map(c => c.letter || ".").join(""));
+      banks.add(game.rack.join(""));
+      bonusLayouts.add(cells.map(c => c.bonus || ".").join(","));
+      assert.equal(game.rack.length, 8);
+      assert.ok(game.rack.filter(c => "AEIOU".includes(c)).length >= 3);
+      assert.ok(cells.every(c => !c.letter || !c.bonus));
+      assert.equal(cells.filter(c => c.bonus).length, height === 10 ? 6 : 8);
+
+      let playable = false;
+      for (const row of game.rows) for (const cell of row.cells) {
+        if (!cell.letter) continue;
+        for (const [dx, dy] of [[1, 0], [0, 1]]) {
+          if (game.at(cell.x-dx, cell.y-dy)?.letter) continue;
+          let base = "", x = cell.x, y = cell.y;
+          while (game.at(x, y)?.letter) {
+            base += game.at(x, y).letter;
+            x += dx;
+            y += dy;
+          }
+          if (base.length !== 3) continue;
+          for (const letter of new Set(game.rack)) {
+            for (const word of [letter + base, base + letter]) {
+              if (lexicon.words.has(word) && game.find(word).slots.some(slot => slot.shared > 0)) playable = true;
+            }
+          }
+        }
+      }
+      assert.ok(playable, "height " + height + ", seed " + seed);
+    }
+    assert.ok(boards.size > 95);
+    assert.ok(banks.size > 95);
+    assert.ok(bonusLayouts.size > 95);
+  }
+});
+
 test("opening words have distinct slots with new tiles connected to the board", () => {
-  const game = new Game(lexicon);
+  const game = fixedBoard();
   for (const word of ["STAR","RATE","AT","DOG","CAT","CATS","EAT","ART","SAD","TEST"]) {
     const {slots,state} = game.find(word);
     assert.equal(state, "ready", word);
@@ -173,7 +237,7 @@ test("extensions cannot ignore an invalid crossing or a scrolling boundary", () 
 });
 
 test("placements consume only new letters, refill the bank, and cannot be replayed", () => {
-  const game = new Game(lexicon);
+  const game = fixedBoard();
   const slot = game.find("CATS").slots.find(s=>s.added==="S");
   const before = game.rack.filter(ch => ch !== "S");
   assert.ok(game.play(slot));
@@ -228,7 +292,7 @@ test("duplicates need enough bank tiles, and disconnected plays are rejected", (
 });
 
 test("each timer expiration adds the same fraction of the selected base speed", () => {
-  const game = new Game(lexicon);
+  const game = fixedBoard();
   assert.ok(game.play(game.find("STAR").slots[0]));
   for (const [expirations, multiplier] of [[0,1], [1,1.0075], [10,1.075], [50,1.375], [100,1.75], [200,2.5], [500,4.75]]) {
     game.advance((expirations - game.speedUps) * 20000, 13);
@@ -242,7 +306,7 @@ test("each timer expiration adds the same fraction of the selected base speed", 
 });
 
 test("a play retains the current speed and a new game resets it", () => {
-  const game = new Game(lexicon);
+  const game = fixedBoard();
   game.scroll(.25);
   assert.equal(game.play(game.find("ST").slots[0]),false);
   assert.equal(game.secondsPerRow(13),13);
@@ -261,7 +325,7 @@ test("a play retains the current speed and a new game resets it", () => {
 });
 
 test("a slot follows the same tiles until it leaves the playable area", () => {
-  const game = new Game(lexicon);
+  const game = fixedBoard();
   const slot = game.find("SAT").slots.find(s=>s.id==="5:7:0");
   game.scroll(1.6);
   assert.ok(game.find("SAT").slots.some(s=>s.id===slot.id));
@@ -298,7 +362,7 @@ test("shuffling changes order without consuming tiles or changing the score", ()
 });
 
 test("a new prefix extending CAT scores SCAT and STAR once each", () => {
-  const game = new Game(lexicon);
+  const game = fixedBoard();
   const slot = game.find("STAR").slots[0];
   assert.deepEqual(slot.words, [
     {word:"STAR", score:4, down:true, x:1, y:2},
@@ -313,7 +377,7 @@ test("a new prefix extending CAT scores SCAT and STAR once each", () => {
 });
 
 test("every crossing appears in the breakdown for the selected placement", () => {
-  const game = new Game(lexicon);
+  const game = fixedBoard();
   const slot = game.find("AERIE").slots.find(s => s.id === "3:1:0");
   assert.deepEqual(slot.words, [
     {word:"AERIE", score:5, down:false, x:3, y:1},
@@ -326,7 +390,7 @@ test("every crossing appears in the breakdown for the selected placement", () =>
 });
 
 test("the timer starts on the first play and speeds up the board without reducing the score", () => {
-  const game = new Game(lexicon);
+  const game = fixedBoard();
   assert.equal(game.msUntilSpeedUp,0);
   assert.equal(game.advance(25000,22).spedUp,false);
   assert.equal(game.secondsPerRow(22),22);
@@ -348,7 +412,7 @@ test("the timer starts on the first play and speeds up the board without reducin
 });
 
 test("a valid play refills a partly drained timer, shuffling and invalid plays do not", () => {
-  const game = new Game(lexicon);
+  const game = fixedBoard();
   assert.equal(game.advance(4000,13).spedUp,false);
   assert.ok(game.play(game.find("STAR").slots[0]));
   game.advance(19000,22);
